@@ -1,6 +1,7 @@
 # Stack choice review gaps
 
 - **Status:** Draft
+- **Slug:** parallel-builds-review-nits
 
 
 ## Outcome

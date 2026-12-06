@@ -1,6 +1,7 @@
 # Estimated row counts for signed-in non-operators
 
 - **Status:** Draft
+- **Slug:** rls-estimated-counts
 
 
 ## Outcome

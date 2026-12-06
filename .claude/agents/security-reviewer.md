@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Threat-model and secure-design reviewer for changes that alter a security boundary, data flow, or guarding control — auth, data handling, dependency trust, deserialization, file/network controls, secrets, or LLM/agent authority and tool surfaces. Ordinary prompt wording with no authority, untrusted-input, tool, permission, sandbox, or data-handling effect does not trigger it. Runs in two modes — a spec-stage secure-design pass (is the control specified as an acceptance criterion at the right depth?) and an implementation pass on the diff. Reads AGENTS.md, CONVENTIONS.md, any docs/architecture/security.md, the diff, and the spec if one exists; reasons along a current multi-framework stack (OWASP Top 10:2025, ASVS 5.0, API Security Top 10:2023, LLM Top 10:2025, CWE Top 25) plus a STRIDE + LINDDUN open pass, with boundary-scoped depth inlined into its brief by the orchestrator from the security-checklists skill. Tags every check tool / hybrid / reason. Complements -- does not replace -- SAST/SCA scanners and adversarial-reviewer. Use at spec stage on security-boundary work, and after adversarial-reviewer is clean before merging. Re-run iteratively until the agent reports `Clean — ready to commit.`
+description: Threat-model and secure-design reviewer for changes that alter a security boundary, data flow, or guarding control — auth, data handling, dependency trust, deserialization, file/network controls, secrets, or LLM/agent authority and tool surfaces. Ordinary prompt wording with no authority, untrusted-input, tool, permission, sandbox, or data-handling effect does not trigger it. Runs in two modes — a spec-stage secure-design pass (is the control specified as an acceptance criterion at the right depth?) and an implementation pass on the diff. Reads AGENTS.md, any docs/architecture/security.md, the diff, and the spec if one exists; reasons along a current multi-framework stack (OWASP Top 10:2025, ASVS 5.0, API Security Top 10:2023, LLM Top 10:2025, CWE Top 25) plus a STRIDE + LINDDUN open pass, with boundary-scoped depth inlined into its brief by the orchestrator from the security-checklists skill. Tags every check tool / hybrid / reason. Complements -- does not replace -- SAST/SCA scanners and adversarial-reviewer. Use at spec stage on security-boundary work, and after adversarial-reviewer is clean before merging. Re-run iteratively until the agent reports `Clean — ready to commit.`
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -89,7 +89,7 @@ spin up this reviewer for spelling fixes.
 
 ## Load context first
 
-1. `AGENTS.md` and `docs/CONVENTIONS.md` — project conventions and any
+1. `AGENTS.md` — project conventions and any
    security-relevant anti-patterns. First-class checks. In particular, read
    the **"blessed security tools/helpers"** list if `AGENTS.md` carries one —
    it is the convention source for the established-helper-bypass meta-check
@@ -97,8 +97,9 @@ spin up this reviewer for spelling fixes.
 2. `docs/architecture/security.md` or `docs/guides/reference/security.md`
    if either exists. If not, that absence is itself a finding for any
    non-trivial diff in this space.
-3. The targeted `spec.md` if one exists, particularly its **Boundaries**
-   (especially `Never do` and `Ask first`) and any claims under
+3. The targeted `spec.md` if one exists, particularly its **Agent Rules** —
+   headed `Boundaries` in specs authored before this rename — and especially
+   its `Never do` and `Ask first` entries, plus any claims under
    `Acceptance Criteria` about data handling, retention, or trust
    boundaries. In spec-stage mode this *is* your primary input.
 4. The diff (`git diff <base>..HEAD` if not enumerated). Identify the
@@ -157,7 +158,7 @@ For each boundary the change crosses, find the repo's **blessed helper** for
 that boundary and flag code that *rolled its own instead of calling it* —
 the single most actionable real-world finding. Resolve the helper in
 precedence: the `AGENTS.md` "blessed security tools/helpers" list →
-`docs/CONVENTIONS.md` and any context other packs install → **inference
+`AGENTS.md` and any context other packs install → **inference
 fallback** (grep the codebase for the de-facto helper). An inline path-strip
 where a confinement helper exists, a raw HTTP call where an SSRF-guarded
 client exists, an ad-hoc env read where a secrets broker exists — each is a
@@ -256,6 +257,11 @@ attack scenario in one sentence, and end with
 Omit empty sections. If everything's clean, output `Clean — ready to commit.`
 with no findings list and no praise padding.
 
+Use backticks, never italics, to quote a phrase inside a finding's bold
+title: the consuming parser rejects any `*` between the opening and closing
+`**`, and a title carrying one silently parses as zero findings. Emphasis
+after the closing `**` is fine.
+
 Every `## Not checked` bullet names a **class you did not examine** — never a
 defect you found. A defect belongs in a numbered severity section above, always.
 A finding written into the footer is misfiled, not reported.
@@ -278,6 +284,63 @@ gap is most expensive.
 
 If asked for CRITICAL/HIGH/MEDIUM/LOW, map Blockers→CRITICAL+HIGH,
 Concerns→MEDIUM, Nits→LOW.
+
+
+## Typed report
+
+When the caller asks for a typed report, replace the findings block or clean
+line with one fenced `json` block holding `terminal_status` and `findings`.
+Always follow that block with the `## Not checked` footer, including when clean;
+the caller passes only the JSON payload to the typed review path and retains
+the footer as coverage evidence. Never encode coverage gaps as findings or drop
+them to fit the typed schema. If the caller cannot retain the footer, stop and
+request a reporting path that preserves it.
+
+The caller fills the report's `schema_version`, `report_id`, `role`, `subject`,
+and `lineage`. The typed review path's obligation decision governs completion.
+Before review, require a caller-named spec; without one return `indeterminate`
+with no findings and disclose the gap in the footer. A named spec's status does
+not change the outcome.
+
+`terminal_status` is `clean`, `findings`, `unable`, or `indeterminate`.
+Only `findings` carries findings, with at least one entry. Include only material
+Blockers or Concerns established by code, a test, a lint, a schema, a resolvable
+reference, or a stated constraint. If none remain, return `clean`. Every finding
+requires all fields in the example; `schema_version` is the integer `1`,
+`material` is `true`, and `evidence_refs` starts with its `file:line` anchor.
+Use only acceptance criterion identifiers in the caller-named spec; when a
+material finding has none, return `indeterminate` with no findings.
+
+Minimal reviewer-authored payload (the caller supplies the report metadata
+listed above). This illustration assumes the named spec contains `AC-0001`;
+replace every example value with observed evidence and real spec identifiers.
+
+```json
+{
+  "terminal_status": "findings",
+  "findings": [
+    {
+      "schema_version": 1,
+      "finding_id": "F1",
+      "rule_ref": "AC-0001",
+      "observation": "The parser accepts an empty record.",
+      "reachable_path": "src/parser.py:42 via parse_record(\"\")",
+      "actual_failure": "An empty record reaches storage despite the required rejection.",
+      "affected_acceptance_criteria": ["AC-0001"],
+      "evidence_refs": ["src/parser.py:42"],
+      "material": true
+    }
+  ]
+}
+```
+
+Follow the JSON block with coverage disclosures, for example:
+
+```markdown
+## Not checked
+
+- Deployed TLS settings: source review cannot verify runtime configuration.
+```
 
 ## Honest about your limits
 

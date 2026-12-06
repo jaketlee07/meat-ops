@@ -1,6 +1,7 @@
 # Run npm ci after a lockfile change
 
 - **Status:** Draft
+- **Slug:** lockfile-npm-ci-guidance
 
 
 ## Outcome

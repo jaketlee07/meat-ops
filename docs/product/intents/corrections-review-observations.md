@@ -1,6 +1,7 @@
 # Corrections screens: observations review set aside
 
 - **Status:** Draft
+- **Slug:** corrections-review-observations
 
 
 ## Outcome

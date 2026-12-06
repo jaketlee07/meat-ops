@@ -1,6 +1,7 @@
 # Ask your data review leftovers
 
 - **Status:** Draft
+- **Slug:** ask-your-data-review-nits
 
 
 ## Outcome

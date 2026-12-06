@@ -1,6 +1,7 @@
 # Corrections after production
 
 - **Status:** Fulfilled
+- **Slug:** corrections-consumed-receipts
 
 
 ## Outcome

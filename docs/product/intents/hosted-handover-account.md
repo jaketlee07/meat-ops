@@ -1,6 +1,7 @@
 # Hosted project: the business owner's account at hand-over
 
 - **Status:** Draft
+- **Slug:** hosted-handover-account
 
 
 ## Outcome

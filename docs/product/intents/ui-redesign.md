@@ -1,6 +1,7 @@
 # Redesign the screens in look E
 
 - **Status:** Fulfilled
+- **Slug:** ui-redesign
 
 
 ## Outcome

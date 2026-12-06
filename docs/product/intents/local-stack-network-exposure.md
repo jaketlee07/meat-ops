@@ -1,6 +1,7 @@
 # Local stack reachable from the network
 
 - **Status:** Fulfilled
+- **Slug:** local-stack-network-exposure
 
 
 ## Outcome

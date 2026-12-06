@@ -1,6 +1,7 @@
 # A revoked session's unexpired access token
 
 - **Status:** Draft
+- **Slug:** revoked-session-write
 
 
 ## Outcome

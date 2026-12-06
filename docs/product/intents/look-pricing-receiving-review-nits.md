@@ -1,6 +1,7 @@
 # Look E spec 2 leftovers: layouts that fit their space, and four code tidy-ups
 
 - **Status:** Fulfilled
+- **Slug:** look-pricing-receiving-review-nits
 
 
 ## Outcome

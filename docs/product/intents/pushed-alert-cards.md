@@ -1,6 +1,8 @@
 # Pushed alert cards on a phone
 
 - **Status:** Draft
+- **Slug:** pushed-alert-cards
+- **Depends on:** intent:app-https-hosting
 
 
 ## Outcome

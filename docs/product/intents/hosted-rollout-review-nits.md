@@ -1,6 +1,7 @@
 # Hosted rollout: two browser-suite failures under load
 
 - **Status:** Draft
+- **Slug:** hosted-rollout-review-nits
 
 
 ## Outcome

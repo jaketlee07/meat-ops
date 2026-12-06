@@ -1,6 +1,7 @@
 # Vite upgrade for a dev-tool advisory
 
 - **Status:** Draft
+- **Slug:** vite-advisory-upgrade
 
 
 ## Outcome

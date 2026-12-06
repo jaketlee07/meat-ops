@@ -1,14 +1,19 @@
 # Finding-adjudication path protocol
 
-Use this reference for every raw report classified `findings`, except a Nit-only
-report the implementation thread does not intend to mutate. Defer each such Nit
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
+
+Use this reference, in pre-approval review and in light mode, for every raw report classified `findings`, except a Nit-only
+report the implementation thread does not intend to mutate. Full-mode code review does not use it: the supervisor's `review-role` and `assess-finding` requests close that review ([`supervisor.md`](supervisor.md) § *Review*). Defer each such Nit
 in the verdict record with its citation; intended Nit mutations require dispatch.
 Pre-EXECUTE reviews use the parallel protocol in `pre-execute-review.md`.
 
 ## Raw-clean fast path
 
 Persist and validate the completed reviewer's return exactly as it arrived, then
-run `review raw-classify --report <path> --json`. `clean` requires the
+run `review-artifact.py raw-classify --report <path> --json`. `clean` requires the
 sentinel line exactly once, zero parsed findings, and nothing else but blank
 lines; it skips `finding-adjudicator` and paired artifacts. A report carrying a
 `## Not checked` footer never takes that fast path however clean it looks — the
@@ -20,15 +25,11 @@ artifact with `--structural-clean-file`. `findings` follows this protocol;
 ## Artifact identity and validation
 
 For a dispatched report, `<round>` is the 1-based ordinal of the review pass being conducted, not a count
-of completed ones: in full mode it is `review_round_count + 1`. The validator
-refuses `--round 0`, and `review_round_count` is `0` until the first
-`review record`, so deriving the round from the raw counter fails on every run's
-first report.
+of completed ones. The validator refuses `--round 0`.
 
-Full mode uses the engine `run_id`. Light mode — including direct-light, which
-has no persisted spec — generates one ephemeral lowercase canonical UUID for its
-review and numbers each round from `1` upward for as long as that review runs;
-it initializes no cohort state. The validator enforces
+Pre-approval review and light mode — including direct-light, which
+has no persisted spec — generate one ephemeral lowercase canonical UUID for the review and number each round from `1` upward for as long as that review runs;
+none starts a supervisor run. The validator enforces
 canonical lowercase form and refuses with a content-free code that will not tell
 you case was the cause, so generate it with
 `python3 -c 'import uuid; print(uuid.uuid4())'` — `uuidgen` emits uppercase on
@@ -85,7 +86,7 @@ missing adjudicator is a loud stop; never make it a named skip.
 Persist its complete output at the paired adjudication path. The adjudicator
 returns its verdict to you and cannot write it itself, so this step is yours:
 an authored verdict that was never written is an incomplete review unit, and
-`review inspect` will reject it.
+`review-artifact.py inspect` will reject it.
 
 The `finding-adjudicator` must carry pre-existing approved provenance: a
 self-supplied adjudicator — one added or modified by the diff being adjudicated
@@ -152,18 +153,11 @@ existing review budget using the validated adjudication SHA-256 as the
 fingerprint:
 
 ```bash
-# The transition prints `(seq=N)`. Record only if it succeeded, and pass that
-# N: a resuming session reads the same value from `loop-engine status`, so the
-# operation id it recomputes matches and the round is not written twice.
-python '<skill-dir>/scripts/loop-engine.py' transition docs/specs/<feature> findings-remain
-python '<skill-dir>/scripts/loop-cohort.py' review record docs/specs/<feature> \
-    --fingerprint <validated-adjudication-sha256> --expect-run-id <run-id> \
-    --operation-id <run-id>:<seq>
+python '<skill-dir>/scripts/review-artifact.py' record --run-id <run-id> \
+    --fingerprint <validated-adjudication-sha256>
 ```
 
-The transition must succeed before recording; the record must succeed before
-execution. A refused transition or exhausted retry budget stops with no record
-and no gate execution. Keep the original validated raw report path unchanged;
+A refused record or exhausted retry budget stops with no gate execution. Keep the original validated raw report path unchanged;
 the preflight-derived paths are:
 
 ```text
@@ -192,8 +186,7 @@ python '<skill-dir>/scripts/review-artifact.py' validate \
   --expected-sha256 <first-validator-digest>
 ```
 
-Re-enter the existing post-GATES path: fire `wave-complete`, run GATES, and
-return through `gates-clean` to REVIEW. Then dispatch the adjudicator with the
+Re-enter review on the unchanged target. Then dispatch the adjudicator with the
 unchanged raw report, target/scope, reviewer role, governing authority, and the
 validated evidence path plus the expected gate ID, source revision, isolation
 posture, and validator digest. The agent must cover the unchanged complete
@@ -204,8 +197,38 @@ line, audit record, indeterminate signal, or clean sentinel.
 Validate and strictly classify only that complete replacement. If evidence is
 still insufficient, another attempt must pass this same guarded accounting
 path. Keep the original raw/first-adjudication artifacts and every
-evidence/replacement pair until handoff; store none of their paths in cohort
-state.
+evidence/replacement pair until handoff; store none of their paths in a record.
+
+### Built-in `git-history` entry
+
+The catalog always holds one built-in entry, `git-history`. It measures one
+fact: what the change's base held at a path, and which commits since the base
+touched it. That settles an adjudication that is indeterminate on whether a
+defect was already on the base. It has two forms:
+
+- `show <oid>:<path>` prints the file as the base held it.
+- `log --no-show-signature --format=%H --max-count=51 <base>..<head> -- <path>` lists the commits
+  that touched the path since the base. The envelope reports up to 50 of
+  them; a 51st marks the list truncated.
+
+The entry computes the change base itself: the merge base of `HEAD` and the
+commit that `refs/remotes/origin/HEAD` names. A caller cannot supply a
+different one. It accepts only a path in the change's path set, and refuses a
+path under `.context/`.
+
+This entry is a scoped exception to the process-level read allowlist and the
+network isolation above. Its replacement controls are these: it reads committed
+objects only, it refuses an alternate or promisor object source and any Git
+setting that runs a program, and it runs
+every Git call through the hardened Git helper (`_supervisor_git.HardenedGit`).
+Every Git call it makes through that helper carries `GIT_NO_LAZY_FETCH=1`, so no
+missing object is fetched, and it needs Git 2.44 or later, which honours that
+variable; an older Git is refused with `denied-git-version`.
+
+The controller runs it from the checkout root with
+`python '<skill-dir>/scripts/evidence-gate.py' git-history --path <path>` and
+supplies the printed envelope as the evidence artifact. The adjudicator's tools
+do not change: it has no Git or shell tool and reads only the envelope.
 
 ## Strict classification
 
@@ -215,53 +238,67 @@ and sustained-entry-only main result. Numbered findings in either audit,
 `ADJUDICATION-INDETERMINATE`, or any non-`None.` indeterminate audit is
 `invalid` before fingerprinting. The flagless parser remains legacy-only.
 
-Full mode:
+Pre-approval review and light mode — including direct-light — hold no run state
+and must classify before every clean, apply, defer, or next-round decision:
 
 ```bash
-python '<skill-dir>/scripts/loop-cohort.py' review inspect docs/specs/<feature> \
-  --report <adjudication-report-path> --adjudication --json
-```
-
-Light mode — including direct-light — has no cohort state and must classify
-before every clean, apply, defer, or next-round decision:
-
-```bash
-python '<skill-dir>/scripts/loop-cohort.py' review classify \
+python '<skill-dir>/scripts/review-artifact.py' classify \
   --report <adjudication-report-path> --json
 ```
 
-Never substitute stateful inspect in light mode, omit `--adjudication` in
-full mode, or pass `--report <raw-report-path>`.
+Never pass `--report <raw-report-path>`.
+
+Classification payloads include `families`: the sorted, de-duplicated set of
+SHA-256 hex digests over the parsed findings, in the same canonical form as
+`fingerprints`. Its preimage is `<location>|<stable-title>`, where the stable
+title removes the enclosing bold markers, leading ordinal, and a leading
+bracketed severity tag. Two findings that differ only in line, ordinal, or
+severity share one family, so the list is not aligned with `fingerprints`
+entry for entry. Nothing consumes it yet.
+
+## One format-only replacement
+
+When validation refuses a raw typed report or an adjudication solely for its
+format, request exactly one format-only replacement from the same reviewer
+(or adjudicator for an adjudication). Keep the reviewed subject and findings
+unchanged: do not add, drop, merge, soften, or strengthen findings, change their
+identities or verdicts, or repair the target. The reviewer must supply missing
+substantive fields, including `actual_failure`, from their own evidence; if that
+cannot be done without changing a finding, stop and surface the refusal. The
+controller never infers `actual_failure` from prose or supplies other missing
+substantive fields. Caller-owned envelope metadata remains caller-owned.
+
+Keep the rejected artifact as audit evidence and submit the complete replacement
+through the same validation and classification gates. Until it passes, do not
+persist a review result, record a round, mutate the target, or proceed. A format
+refusal does not consume another review round. If the replacement is invalid,
+or the refusal is substantive rather than format-only, surface and stop; this
+exception grants no second replacement or evidence retry.
 
 ## Route and record
 
 | Result | Route |
 | --- | --- |
-| `invalid` | Surface and stop without state change or mutation, except the exact machine-checkable evidence route above. |
+| `invalid` | Surface and stop without state change or mutation, except the one format-only replacement or exact machine-checkable evidence route above. |
 | `clean` | Raw classifier accepted the closed sentinel/footer grammar; run remaining reviewers. |
 | `findings` | Use only sustained entries and returned fingerprints. |
-| `matches_previous_round=true` | Surface it, and continue the round sequence; this never stops a loop. Full mode only — light mode holds no prior-round fingerprints. |
+| `matches_previous_round=true` | Surface it, and continue the round sequence; this never stops a loop. Not produced by `classify` — light mode holds no prior-round fingerprints. |
 
-For sustained findings, transition before recording so the retry guard sees the
-pre-increment count. **Do not record if the transition exits non-zero.** The
-transition carries the review-retry cap guard; `review record --fingerprint`
-carries its own cap as well, so the transition is the earlier of two. Issue them
-ungated and a refused transition still records, leaving the engine parked in
-`CODE-REVIEW` with the cohort a round ahead — a desync only a forbidden hand-edit
-reconciles. Run the transition, confirm it exited zero and read the `(seq=N)` it
-prints, then record with that N:
+Route each sustained finding through DECIDE's requiredness test before recording
+a repair round. A sustained finding the accepted intent does not
+require, and which does not show this change is incorrect or unsafe, is
+resolved against that intent and opens no repair round: it must not consume
+FIX or retry capacity.
+
+For the sustained findings that remain, record the round with its fingerprints,
+which carry the review-retry cap:
 
 ```bash
-# The transition prints `(seq=N)`. Record only if it succeeded, and pass that
-# N: a resuming session reads the same value from `loop-engine status`, so the
-# operation id it recomputes matches and the round is not written twice.
-python '<skill-dir>/scripts/loop-engine.py' transition docs/specs/<feature> findings-remain
-python '<skill-dir>/scripts/loop-cohort.py' review record docs/specs/<feature> \
-    --fingerprint <fp1> --fingerprint <fp2> ... --expect-run-id <run-id> \
-    --operation-id <run-id>:<seq>
+python '<skill-dir>/scripts/review-artifact.py' record --run-id <run-id> \
+    --fingerprint <fp1> --fingerprint <fp2> ...
 ```
 
-Then FIX, fire `wave-complete`, rerun GATES, and re-enter REVIEW. Do not record
+Then FIX, rerun GATES, and re-enter REVIEW. Do not record
 an adversarial clean before specialist reviewers finish. On final raw clean, use
 `--direct-clean-file` only for the byte-exact sentinel; use
 `--structural-clean-file` only after its own raw classification accepts the
@@ -270,7 +307,7 @@ closed footer grammar. A refuted-only adjudication uses the paired
 recording forms do not.
 
 Keep each raw/adjudication pair until handoff but never commit it or store its
-paths in cohort state. After recording, evict both bodies from controller
+paths in a record. After recording, evict both bodies from controller
 context. Re-read only the adjudication artifact when FIX needs a sustained
 finding's detail, or when light mode's divergence checkpoint reads the trend
 across rounds from those adjudication artifacts; DECIDE determines which sustained findings remain open.

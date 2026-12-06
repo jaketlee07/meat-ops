@@ -1,6 +1,7 @@
 # Network check program-lookup test
 
 - **Status:** Draft
+- **Slug:** local-ports-review-nits
 
 
 ## Outcome

@@ -1,6 +1,7 @@
 # Receiving test-tool refinements
 
 - **Status:** Fulfilled
+- **Slug:** receiving-test-refinements
 
 
 ## Outcome

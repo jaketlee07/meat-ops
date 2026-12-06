@@ -1,6 +1,7 @@
 # UI polish leftovers: Recent receipts' vendor column, Menu's card price, the switch test, the phone saved result, Choose photo while reading, Ask's status space, Today's long lists, Try again, and a repeated check, and an overtaken focus move
 
 - **Status:** Draft
+- **Slug:** polish-tables-status-review-nits
 
 
 ## Outcome

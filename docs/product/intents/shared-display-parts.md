@@ -1,6 +1,7 @@
 # Shared display parts for Receiving and Production
 
 - **Status:** Draft
+- **Slug:** shared-display-parts
 
 
 ## Outcome

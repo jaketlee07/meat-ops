@@ -1,6 +1,7 @@
 # Host the app over HTTPS
 
 - **Status:** Draft
+- **Slug:** app-https-hosting
 
 
 ## Outcome

@@ -1,6 +1,7 @@
 # List price change history for price-stale alerts
 
 - **Status:** Fulfilled
+- **Slug:** price-change-history
 
 
 ## Outcome

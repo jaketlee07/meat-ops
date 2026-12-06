@@ -62,11 +62,6 @@ Follow the repository's existing contributor workflow. Use the `work-loop`
 skill for repository changes when installed; it owns planning, verification,
 review, and recovery.
 
-If the repository has `CONTRIBUTING.md` or equivalent guidance, link to it here.
-If it has none, the seeded [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) is an
-optional starting point to adopt with maintainer approval, not an authority that
-outranks existing guidance.
-
 ## Build and test commands
 
 ```bash

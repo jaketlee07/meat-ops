@@ -1,33 +1,22 @@
-"""_loop_guards — the work-loop's shared read-only guard API.
+"""_loop_guards — the work-loop's shared read-only guard helpers.
 
-`loop-engine.py transition` used to shell out to `loop-cohort.py` and
-`check-spec-status.py` for every read-only FSM guard, costing up to three extra
-Python interpreters per transition. The guard *decisions* live here now, so the
-engine and those CLIs call one implementation and cannot drift into disagreeing
-about whether a transition is legal.
+What lives here: the bounded, symlink-safe readers; the canonical contract hash of
+`spec.md` and `plan.md`; the status-token parse; the artifact-status guard that
+`lint-spec-status.py` and `lint-traceability.py` call; and the plan grammar the
+supervisor's projector shares (the task-section walk and the `Depends on:` parse).
 
-Contract — every public function in this module:
+Contract — every public guard in this module:
 
   * takes explicit typed arguments and returns a `GuardResult`;
   * prints NOTHING to stdout or stderr, and carries no CLI prefix in `reason`
-    or `message` — each adapter adds its own, so the layer cannot double it
-    (which it did once, caught by the golden capture);
+    or `message` — each adapter adds its own, so the layer cannot double it;
   * parses no arguments, reads no `sys.argv`, never calls `sys.exit`;
   * mutates no state file and creates no file anywhere;
   * never spawns a process and never opens a socket.
 
-Two named exceptions to the first bullet, kept because their six mutation-verb
-callers consume a reason string directly and rewriting those call sites is out of
-scope: `validate_run_id` and `assert_status_legal` return `str | None`.
-
 `spec_dir` precondition: callers pass an absolute, already-resolved,
-already-confined `Path`. Confinement stays with the caller that owns it —
-`loop-engine._resolve_spec_dir` and `loop-cohort._resolve_spec_dir` (both
-repo-root anchored), and `check-spec-status.py`'s bare `resolve()`, which is the
-weakest of the three and stays that way under its frozen argument surface. What a
+already-confined `Path`. Confinement stays with the caller that owns it. What a
 callee can actually check, it does: that `spec_dir` exists and is a directory.
-Re-testing "absolute, no `..`" would be dead code, because every caller resolves
-first.
 
 NOTE ON `from __future__ import annotations` — deliberately absent, unlike every
 sibling script. `GuardResult` is a frozen dataclass, and under future-annotations
@@ -60,9 +49,11 @@ import os
 import re
 import stat
 import sys
-from collections.abc import Mapping
+from collections import namedtuple
+from collections.abc import Container
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 __all__ = [
     # result type
@@ -71,36 +62,21 @@ __all__ = [
     "ManagedContentError",
     "read_managed_json",
     "read_managed_text",
-    "read_state",
-    "state_path_for",
     # canonical contract hashing
     "canonical_contract",
     "sha256_canonical_contract",
     # status parsing + legality
     "UnreadableArtifact",
     "read_md_status",
-    "assert_status_legal",
-    "validate_run_id",
     "contained",
     "contained_reason",
-    # shared state defaults
     "DEFAULTS",
-    "SCHEMA_VERSION",
-    # the six read-only guards
-    "check_identity",
-    "check_plan_current",
-    "check_schedule_current",
-    "check_phase",
-    "check_wave",
     "check_artifact_status",
 ]
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-TEMPLATE_PATH = SCRIPT_DIR.parent / "assets" / "state.json"
 # Each standalone CLI retains a local declaration so its schema validation gains no
-# new load dependency. The alignment test keeps these declarations and the template
-# on one schema version.
-SCHEMA_VERSION = 1
+# new load dependency.
 
 
 # ── result type ───────────────────────────────────────────────────────────
@@ -112,19 +88,17 @@ SCHEMA_VERSION = 1
 INTERNAL_ERROR = "internal-error"
 
 # Bound on ONE interpolated external scalar, not on the whole reason. Several
-# authored reasons are deliberately long \u2014 `_BOTH_CAUSES` is a ~900-char recovery
-# runbook \u2014 and capping the assembled string clipped it mid-sentence, losing the
+# authored reasons may be deliberately long, and capping the assembled string
+# clipped it mid-sentence, losing the
 # steps an operator needs. So the bound sits where untrusted length actually
 # enters: `_scalar()`, at each interpolation of state-file or argv data.
 _MAX_SCALAR_CHARS = 120
 
 # Backstop, and load-bearing rather than theoretical: the audit that introduced
-# `_scalar` MISSED `check_identity`'s success message, where a 100 KB `run_id`
+# `_scalar` MISSED a success message, where a 100 KB value
 # reached stdout at exactly this cap. Treat it as what holds when a site is
 # missed, not as evidence that none is. Set well above the longest
-# authored reason (`_BOTH_CAUSES` plus two digests, ~1050 chars) so it cannot
-# truncate legitimate text \u2014 `test_the_longest_authored_reason_survives_intact`
-# pins that separation.
+# authored reason so it cannot truncate legitimate text.
 _MAX_REASON_CHARS = 4000
 
 
@@ -133,7 +107,7 @@ class ManagedContentError(ValueError):
 
     Distinct from the structural failures sharing the same `ValueError` vocabulary
     (unopenable, non-regular, replaced mid-read), and the distinction is load-bearing
-    rather than cosmetic: `loop-engine._recover_pending` DELETES `events.pending` — a
+    rather than cosmetic: `the phase engine's _recover_pending` DELETES `events.pending` — a
     durable audit record — only when its content is invalid, and must keep it when the
     read merely failed. That decision was previously made by substring-matching
     `str(exc)` against a hand-listed set of message fragments, duplicated at two call
@@ -152,7 +126,7 @@ def _scalar(value: object) -> str:
 
     Use at every site that interpolates data the tool did not author \u2014 a run-id
     from argv, a `schema_version` or status token from a state file, a `--file`
-    argument. A 100 KB `run_id` in `state.json` otherwise becomes a 100 KB
+    argument. A 100 KB `run_id` in a state file otherwise becomes a 100 KB
     "one-line" stderr message.
     """
     text = repr(value)
@@ -165,7 +139,7 @@ def _scalar(value: object) -> str:
 # `str.split()` already consumes the whitespace ones; what survives is the dangerous
 # half, most importantly ESC. Reasons and messages are printed to a stream a
 # supervising agent captures and logs, so a `run_id` of "aaa\x1b[2J\x1b[31mFAKE-OK"
-# in state.json otherwise emits a real screen-clear and colour change into that
+# in a state file otherwise emits a real screen-clear and colour change into that
 # transcript. Collapsing whitespace alone does not stop it.
 _CONTROL_ESCAPES = str.maketrans({c: f"\\x{c:02x}" for c in [*range(32), 127]})
 
@@ -245,7 +219,7 @@ class GuardResult:
     """The outcome of one read-only guard.
 
     `ok` and `reason` cannot disagree: `__post_init__` raises when they do. That
-    matters because the pre-existing convention in `loop-engine.py` was "None on
+    matters because the pre-existing convention in the phase engine was "None on
     success, a non-empty string on failure", so an adapter written `if
     result.reason:` would read an `ok=False, reason=None` result — the natural
     output of a containment bug or a missed branch — as success. Adapters branch on
@@ -270,7 +244,7 @@ class GuardResult:
         # through — not only in `contained`'s except arm, which is where it lived
         # and which covers just the crash path. Policy refusals interpolate
         # attacker-influenceable values (`stored={run_id!r}`, a status token, a
-        # filename), and a 100 KB `run_id` in state.json produced a 100,055-character
+        # filename), and a 100 KB `run_id` in a state file produced a 100,055-character
         # reason on the agent-captured stderr. For an agentic surface that is a
         # context flood and a carrier into the supervising agent's window.
         if self.reason is not None:
@@ -306,7 +280,7 @@ def contained(fn):
     `Exception` only. `BaseException` — `KeyboardInterrupt`, `SystemExit` — passes
     through untouched. Lock-integrity exceptions need no clause here: this module
     never acquires a lock, so `_statelock`'s `StateLockLost` cannot originate inside
-    a contained call; `loop-cohort.with_state_lock`'s own handler remains its only
+    a contained call; `the cohort writer's with_state_lock`'s own handler remains its only
     one. Naming the class would force this layer to import the lock module, which
     its import allowlist forbids.
 
@@ -337,94 +311,14 @@ def contained(fn):
 _MAX_MANAGED_JSON_BYTES = 8 * 1024 * 1024
 
 
-# ── template readers + DEFAULTS ─────────────────────────────────────────
+# ── DEFAULTS ────────────────────────────────────────────────────────────
 
-def _template_retry_cap(field: str, fallback: int) -> int:
-    """Read one retry cap from the bundled `assets/state.json` template.
-
-    The cap is single-sourced in the template — the adopter-visible knob — so this
-    reads it rather than hard-coding a duplicate. The `fallback` default is the one
-    sanctioned duplicate, and `test_loop_cohort_max_iter_single_source.py` polices it
-    against the template.
-
-    `FileNotFoundError` ONLY falls back. The original caught
-    `(FileNotFoundError, OSError, KeyError, TypeError, ValueError)`, and routing this
-    read through the bounded reader would have folded every integrity failure —
-    oversized, non-regular, symlinked, replaced mid-read — into that same silent
-    5/5 default. That is the identical fail-open shape as the parser's old
-    `except ImportError: return None`, so it refuses instead. A genuinely absent
-    template (an adopter tree that ships none) still falls back.
-    """
-    try:
-        raw = read_managed_json(TEMPLATE_PATH, "assets/state.json")
-    except FileNotFoundError:
-        return fallback
-    try:
-        return int(raw[field])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(
-            f"assets/state.json has no usable {field}: {exc}"
-        ) from exc
-
-
-def _template_max_implementation_retries(fallback: int = 5) -> int:
-    """Read max_implementation_retries from the bundled state.json template."""
-    return _template_retry_cap("max_implementation_retries", fallback)
-
-
-def _template_max_review_retries(fallback: int = 5) -> int:
-    """Read max_review_retries from the bundled state.json template."""
-    return _template_retry_cap("max_review_retries", fallback)
-
-
-class _LazyDefaults(Mapping):
-    """Eagerly BOUND, lazily POPULATED.
-
-    Both properties are required and they pull against each other. Eager binding:
-    `test_loop_cohort_max_iter_single_source.py` does `mod.DEFAULTS[...]` immediately
-    after `exec_module`, with no verb invoked, so a plain function or
-    `cached_property` breaks it. Lazy population: importing this module must perform
-    no file I/O, because the first guard call happens inside the engine's critical
-    section and an uncapped template read there is exactly the unbounded hold this
-    change exists to remove.
-
-    A `Mapping` rather than a dict subclass so there is no way to end up with a
-    half-populated dict that reads as complete.
-    """
-
-    _KEYS = ("max_implementation_retries", "max_review_retries")
-
-    def __init__(self):
-        self._values: dict | None = None
-
-    def _load(self) -> dict:
-        if self._values is None:
-            self._values = {
-                "max_implementation_retries": _template_max_implementation_retries(),
-                "max_review_retries": _template_max_review_retries(),
-            }
-        return self._values
-
-    def __getitem__(self, key):
-        return self._load()[key]
-
-    def __iter__(self):
-        return iter(self._KEYS)
-
-    def __len__(self):
-        return len(self._KEYS)
-
-    def __repr__(self):
-        return f"_LazyDefaults({self._values!r})" if self._values else "_LazyDefaults(unloaded)"
-
-
-DEFAULTS = _LazyDefaults()
+# The two retry caps a guard falls back to when the caller supplies none. They were
+# read from a bundled template; the template is gone, so the values live here.
+DEFAULTS = MappingProxyType({"max_implementation_retries": 5, "max_review_retries": 5})
 
 
 # ── state paths + managed JSON read ─────────────────────────────────────
-
-def state_path_for(spec_dir: Path) -> Path:
-    return spec_dir / "state.json"
 
 
 def _read_managed_bytes(path: Path, label: str) -> bytes:
@@ -585,14 +479,6 @@ def read_managed_text(path: Path, label: str) -> str:
         raise ManagedContentError(f"{label} is not valid UTF-8") from exc
 
 
-def read_state(spec_dir: Path) -> dict:
-    path = state_path_for(spec_dir)
-    try:
-        return read_managed_json(path, "state.json")
-    except FileNotFoundError as exc:
-        raise FileNotFoundError(f"state.json missing at {path}") from exc
-
-
 # ── parser loader + sha helper ──────────────────────────────────────────
 
 _lint_module: object | None = None
@@ -697,6 +583,7 @@ def _sha256_bytes(data: bytes) -> str:
 
 # ── canonical contract ──────────────────────────────────────────────────
 
+# Hashed into every approved digest, so its bytes never change.
 _STATUS_PLACEHOLDER = "<loop-cohort:status>"
 # A heading, or the bold prose lead-in two specs here use instead. Missing the
 # latter would leave those specs with no normalization at all — i.e. AC5
@@ -716,24 +603,6 @@ _AC_HEADING_RE = re.compile(
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})[ \t]")
 _BOLD_LEAD_RE = re.compile(r"^ {0,3}\*\*")
 _BOLD_DEPTH = 7
-
-# AC10: a mismatch has two possible causes and the verb cannot tell them apart,
-# so it names both rather than asserting the one that is usually wrong.
-_BOTH_CAUSES = (
-    "either the approved scope changed, or this baseline was pinned before "
-    "canonical hashing landed. For the second case, recover the cohort only: "
-    "(1) restore `Status: Approved` in BOTH spec.md and plan.md — approve-plan "
-    "refuses unless both read Approved; (2) `loop-cohort reset <spec-dir>`; "
-    "(3) `loop-cohort init <spec-dir> --run-id <run_id>`, taking run_id from "
-    "`loop-engine status <spec-dir> --json`; (4) `loop-cohort approve-plan "
-    "<spec-dir> --expect-run-id <run_id>` then `loop-cohort schedule <spec-dir> "
-    "--expect-run-id <run_id>`; "
-    "(5) restore the Status you were on. Do NOT run `loop-engine reset` — "
-    "`plan-locked` is legal only from SPEC-PLAN-APPROVED and the engine has no "
-    "state-setting verb, so resetting it strands the run. Note the reset clears "
-    "the retry counters and the stasis baseline, and re-running approve-plan "
-    "re-pins whatever is on disk, so it is a re-approval in substance"
-)
 
 
 def canonical_contract(text: str, *, ac_section_only: bool = True) -> str:
@@ -780,7 +649,8 @@ def canonical_contract(text: str, *, ac_section_only: bool = True) -> str:
 
     # Which checkboxes count as bookkeeping depends on the artifact, so the
     # caller says. A spec's progress marks live in its Acceptance Criteria
-    # section; a checkbox under `## Boundaries` is a `Never do` item, which is
+    # section; a checkbox under `## Agent Rules` (`## Boundaries` before the
+    # rename) is a `Never do` item, which is
     # precisely the scope the pin protects. This is a forward invariant: no
     # spec carries such a checkbox today.
     # A plan has no such section: every checkbox in it is task progress, and
@@ -846,46 +716,24 @@ def sha256_canonical_contract(path: Path) -> str:
     both of which hold the cohort state lock. Converting here means every caller
     inherits the fix rather than each having to remember it.
     """
+    return _sha256_canonical_text(
+        read_managed_text(path, path.name),
+        artifact_name=path.name,
+    )
+
+
+def _sha256_canonical_text(text: str, *, artifact_name: str) -> str:
+    """Hash already-read contract text without reopening its artifact."""
     try:
         canonical = canonical_contract(
-            read_managed_text(path, path.name),
-            ac_section_only=(path.name != "plan.md"),
+            text,
+            ac_section_only=(artifact_name != "plan.md"),
         )
     except ImportError as exc:
         raise ValueError(
-            f"{path.name}: canonical status parser unavailable: {exc}"
+            f"{artifact_name}: canonical status parser unavailable: {exc}"
         ) from exc
     return _sha256_bytes(canonical.encode("utf-8"))
-
-
-# ── run-id validation ───────────────────────────────────────────────────
-
-@contained_reason
-def validate_run_id(state: dict, expect_run_id: str, *, verb: str) -> str | None:
-    """Return None when the run-id pairing is legal, else a one-line reason.
-
-    `None` means "proceed", so this uses `contained_reason` rather than `contained`:
-    a `GuardResult` would be read as a failure by every caller, and a containment
-    that resolved to `None` would be `approve-plan` proceeding past a check that
-    never ran. Callers convert the reason; the six mutation verbs that use this keep
-    their `stop(...)` mapping in `loop-cohort.py`.
-
-    Distinct from `check_identity`'s messages on purpose — two different decisions
-    with two different message sets, which must not be merged.
-    """
-    sv = state.get("schema_version")
-    if sv != SCHEMA_VERSION:
-        return (
-            f"{verb}: unsupported schema_version={_scalar(sv)} "
-            f"(expected {SCHEMA_VERSION}); run reset pair"
-        )
-    stored = state.get("run_id")
-    if stored != expect_run_id:
-        return (
-            f"{verb}: --expect-run-id mismatch (stored={_scalar(stored)}, "
-            f"supplied={_scalar(expect_run_id)})"
-        )
-    return None
 
 
 # ── status legality ─────────────────────────────────────────────────────
@@ -929,63 +777,10 @@ def read_md_status(path: Path) -> str | None:
         ) from exc
 
 
-# Normalizing the status token out of the hash also removed the incidental
-# detection of a *regressed* status: an approved run whose spec.md went back to
-# Draft used to trip the byte compare. Assert it directly instead, at every verb
-# that reads a pinned artifact — a compensating control that covers one of three
-# call sites is not a compensating control.
+# ── artifact status guard ──────────────────────────────────────────────────
 #
-# An absent or unparseable token is skipped, not stopped: plan fixtures
-# legitimately carry no status line, and this must not become a new way for a
-# CODE-* pre-guard to go red.
-_LEGAL_AFTER_APPROVAL = {
-    "spec.md": ("Approved", "Implementing", "Shipped"),
-    "plan.md": ("Approved", "Executing", "Done"),
-}
-
-
-@contained_reason
-def assert_status_legal(verb: str, *paths: Path) -> str | None:
-    """Return None when every pinned artifact's status is legal, else a reason.
-
-    Same `None`-means-proceed shape as `validate_run_id`, and wrapped with
-    `contained_reason` for the same reason.
-
-    An artifact that does not exist is skipped, as before — but note the asymmetry
-    this preserves: `Path.exists()` is False for a broken symlink, so a dangling link
-    is skipped here and caught by the reader when the artifact is actually needed.
-    """
-    for path in paths:
-        allowed = _LEGAL_AFTER_APPROVAL.get(path.name)
-        if allowed is None or not path.exists():
-            continue
-        try:
-            token = read_md_status(path)
-        except UnreadableArtifact as exc:
-            return f"{verb}: {exc}"
-        # `extract_status_token` returns "" — not None — when the value is only
-        # an HTML comment, so `is not None` would stop on it. AC9's promise is
-        # that an absent *or unparseable* token is skipped, and that promise is
-        # the whole safety argument for wiring this into a CODE-* pre-guard.
-        if token and token not in allowed:
-            return (
-                f"{verb}: {path.name} Status is {_scalar(token)}; expected one of "
-                f"{list(allowed)} after approval"
-            )
-    return None
-
-
-# ── the six read-only guards ───────────────────────────────────────────────
-#
-# One implementation each, called by `loop-engine.py` in-process, by the matching
-# `loop-cohort.py` / `check-spec-status.py` CLI verb, and by tests. Every reason and
-# success string is the verb's existing text verbatim, minus the CLI's own prefix —
-# the adapters add that back, and T0's goldens hold the pre-change literals.
-#
-# Each guard reads the files it needs at call time. Three guards in one transition
-# therefore perform three fresh bounded reads, exactly as three child processes did.
-# A shared snapshot is the one change that could alter behaviour under concurrent
-# cohort mutation, so it is deliberately absent.
+# Reads the file it needs at call time. Reasons carry no CLI prefix: each caller
+# adds its own.
 
 
 def _require_spec_dir(spec_dir: Path) -> str | None:
@@ -1002,167 +797,6 @@ def _require_spec_dir(spec_dir: Path) -> str | None:
     if not stat.S_ISDIR(info.st_mode):
         return f"spec-dir is not a directory: {spec_dir}"
     return None
-
-
-def _state_or_reason(spec_dir: Path) -> tuple[dict | None, str | None]:
-    """Read `state.json`, mapping its failure vocabulary to a reason."""
-    problem = _require_spec_dir(spec_dir)
-    if problem is not None:
-        return None, problem
-    try:
-        return read_state(spec_dir), None
-    except (FileNotFoundError, ValueError) as exc:
-        return None, str(exc)
-
-
-@contained
-def check_identity(spec_dir: Path, *, expect_run_id: str | None) -> GuardResult:
-    """Engine/cohort run-ID pairing, plus the cohort schema version."""
-    state, reason = _state_or_reason(spec_dir)
-    if reason is not None:
-        return GuardResult(ok=False, reason=reason)
-    if state.get("schema_version") != SCHEMA_VERSION:
-        sv = state.get("schema_version")
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"identity: unsupported schema_version={_scalar(sv)} "
-                f"(expected {SCHEMA_VERSION})"
-            ),
-        )
-    stored = state.get("run_id")
-    if expect_run_id is not None and stored != expect_run_id:
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"identity: run_id mismatch (stored={_scalar(stored)}, "
-                f"expected={_scalar(expect_run_id)})"
-            ),
-        )
-    return GuardResult(
-        ok=True,
-        message=(
-            f"run_id={_bounded(stored)} "
-            f"schema_version={_bounded(state.get('schema_version'))}"
-        ),
-        data={"run_id": stored, "schema_version": state.get("schema_version")},
-    )
-
-
-@contained
-def check_plan_current(spec_dir: Path, *, require_schedule: bool = False) -> GuardResult:
-    """Approved spec and plan baselines still match what is on disk."""
-    state, reason = _state_or_reason(spec_dir)
-    if reason is not None:
-        return GuardResult(ok=False, reason=reason)
-
-    if state.get("plan_review_status") != "approved":
-        # Deliberately unprefixed, as it has always been. The engine reads exit
-        # status, and the skill documents this exact string as the cue to run
-        # pre-EXECUTE review rather than as a termination signal.
-        return GuardResult(ok=False, reason="plan_review_status: pending")
-
-    spec_path = spec_dir / "spec.md"
-    plan_path = spec_dir / "plan.md"
-    if not spec_path.exists():
-        return GuardResult(
-            ok=False, reason=f"plan check-current: spec.md not found at {spec_path}"
-        )
-    if not plan_path.exists():
-        return GuardResult(
-            ok=False, reason=f"plan check-current: plan.md not found at {plan_path}"
-        )
-
-    legality = assert_status_legal("plan check-current", spec_path, plan_path)
-    if legality is not None:
-        return GuardResult(ok=False, reason=legality)
-
-    current_spec_hash = sha256_canonical_contract(spec_path)
-    if state.get("approved_spec_hash") != current_spec_hash:
-        return GuardResult(
-            ok=False,
-            reason=(
-                "plan check-current: spec.md no longer matches the approved baseline — "
-                + _BOTH_CAUSES
-                + f" (approved={_scalar(state.get('approved_spec_hash', 'null'))} "
-                f"current={current_spec_hash!r})"
-            ),
-        )
-
-    current_plan_hash = sha256_canonical_contract(plan_path)
-    if state.get("approved_plan_hash") != current_plan_hash:
-        return GuardResult(
-            ok=False,
-            reason=(
-                "plan check-current: plan.md no longer matches the approved baseline — "
-                + _BOTH_CAUSES
-                + f" (approved={_scalar(state.get('approved_plan_hash', 'null'))} "
-                f"current={current_plan_hash!r})"
-            ),
-        )
-
-    if require_schedule:
-        if state.get("plan_hash") != state.get("approved_plan_hash"):
-            return GuardResult(
-                ok=False,
-                reason=(
-                    "plan check-current: plan_hash != approved_plan_hash "
-                    "(schedule not run or run on a different plan version); "
-                    + _BOTH_CAUSES
-                ),
-            )
-        waves = state.get("schedule_waves", [])
-        if not waves:
-            return GuardResult(
-                ok=False,
-                reason="plan check-current: schedule_waves is empty (run schedule first)",
-            )
-        idx = non_negative_int(state, "current_wave_index", 0)
-        if isinstance(idx, str):
-            return GuardResult(ok=False, reason=f"plan check-current: {idx}")
-        if not (0 <= idx < len(waves)):
-            return GuardResult(
-                ok=False,
-                reason=(
-                    f"plan check-current: current_wave_index={_scalar(idx)} out of range "
-                    f"[0, {len(waves)})"
-                ),
-            )
-
-    return GuardResult(
-        ok=True, message=f"plan check-current OK for {spec_dir.name}"
-    )
-
-
-@contained
-def check_schedule_current(spec_dir: Path) -> GuardResult:
-    """The scheduled plan is still the plan on disk."""
-    state, reason = _state_or_reason(spec_dir)
-    if reason is not None:
-        return GuardResult(ok=False, reason=reason)
-    plan_path = spec_dir / "plan.md"
-    if not plan_path.exists():
-        return GuardResult(
-            ok=False,
-            reason=f"schedule check-current: plan.md not found at {plan_path}",
-        )
-    legality = assert_status_legal("schedule check-current", plan_path)
-    if legality is not None:
-        return GuardResult(ok=False, reason=legality)
-    current = sha256_canonical_contract(plan_path)
-    stored = state.get("plan_hash")
-    if stored != current:
-        return GuardResult(
-            ok=False,
-            reason=(
-                "schedule check-current: plan.md no longer matches the scheduled "
-                "baseline — " + _BOTH_CAUSES
-                + f" (stored={_scalar(stored)} current={current!r})"
-            ),
-        )
-    return GuardResult(
-        ok=True, message=f"schedule check-current OK for {spec_dir.name}"
-    )
 
 
 def non_negative_int(state: dict, field: str, default):
@@ -1182,145 +816,6 @@ def non_negative_int(state: dict, field: str, default):
     return raw
 
 
-@contained
-def check_phase(spec_dir: Path, *, phase: str,
-                allow_review_retry_cap_override: bool = False) -> GuardResult:
-    """Implementation and review retry caps.
-
-    Reads state FIRST, for every phase including `implement`. `cmd_check` has always
-    called `read_state` before reaching the `implement` stub, so `check --phase
-    implement` is not a total no-op: it refuses on a missing or malformed
-    `state.json`. Returning `ok` unconditionally for `implement` would drop a live
-    refusal that the `wave-complete` guard depends on.
-
-    `allow_review_retry_cap_override` waives the **review** cap only, and only for
-    a caller that asked for it. It is named for that one cap rather than for both
-    because only `findings-remain` plumbs it through: `review record` has the
-    matching flag, and a human going past the review cap has to clear the
-    transition and the recording together or the two halves desync. The
-    implementation cap at `gates-failed` has no such pair and no way to set this,
-    so it is deliberately not consulted here.
-    """
-    state, reason = _state_or_reason(spec_dir)
-    if reason is not None:
-        return GuardResult(ok=False, reason=reason)
-
-    # The `implement` phase skips schema validation so pre-Phase-1 state files do not
-    # break the hook; phases that actually evaluate counters reject incompatible state.
-    if phase != "implement" and state.get("schema_version") != SCHEMA_VERSION:
-        sv = state.get("schema_version")
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"check: unsupported schema_version={_scalar(sv)} "
-                f"(expected {SCHEMA_VERSION}); run reset pair"
-            ),
-        )
-
-    if phase == "implement":
-        # Phase-1 compatibility stub: exits 0 for any readable Phase-1 state.
-        return GuardResult(ok=True, message="")
-
-    if phase == "gates-failed":
-        count = non_negative_int(state, "implementation_retry_count", 0)
-        cap = non_negative_int(state, "max_implementation_retries",
-                                DEFAULTS["max_implementation_retries"])
-        for value in (count, cap):
-            if isinstance(value, str):
-                return GuardResult(ok=False, reason=f"check: {value}")
-        if count >= cap:
-            return GuardResult(
-                ok=False,
-                reason=(
-                    f"implementation retry cap reached ({_scalar(count)}/{_scalar(cap)}); "
-                    "reset and start a new run"
-                ),
-            )
-        return GuardResult(ok=True, message="")
-
-    if phase == "review":
-        count = non_negative_int(state, "review_retry_count", 0)
-        cap = non_negative_int(state, "max_review_retries",
-                                DEFAULTS["max_review_retries"])
-        for value in (count, cap):
-            if isinstance(value, str):
-                return GuardResult(ok=False, reason=f"check: {value}")
-        if count >= cap and not allow_review_retry_cap_override:
-            # Wording unchanged, deliberately. This reason is printed by
-            # `loop-cohort check --phase review`, which accepts no override, as
-            # well as by the `findings-remain` transition, which does -- so the
-            # shared text names no flag and each adapter appends its own remedy.
-            return GuardResult(
-                ok=False,
-                reason=(
-                    f"review retry cap reached ({_scalar(count)}/{_scalar(cap)}); "
-                    "reset and start a new run"
-                ),
-            )
-        return GuardResult(ok=True, message="")
-
-    return GuardResult(ok=False, reason=f"unknown phase {_scalar(phase)}")
-
-
-@contained
-def check_wave(spec_dir: Path, *, expect: str, wave_index: int | None = None) -> GuardResult:
-    """Current wave index, and whether more waves remain."""
-    state, reason = _state_or_reason(spec_dir)
-    if reason is not None:
-        return GuardResult(ok=False, reason=reason)
-
-    waves = state.get("schedule_waves", [])
-    idx = non_negative_int(state, "current_wave_index", 0)
-    if isinstance(idx, str):
-        return GuardResult(ok=False, reason=f"wave check: {idx}")
-    total = len(waves)
-
-    if wave_index is not None and idx != wave_index:
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"wave check: current_wave_index={_scalar(idx)} does not match "
-                f"--wave-index {_scalar(wave_index)}"
-            ),
-        )
-
-    if expect == "more":
-        if idx < total - 1:
-            return GuardResult(
-                ok=True,
-                message=(
-                    f"wave check more — wave_index={_scalar(idx)} has more waves "
-                    f"(total={_scalar(total)})"
-                ),
-            )
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"wave check more: no more waves "
-                f"(current={_scalar(idx)}, total={_scalar(total)})"
-            ),
-        )
-
-    if expect == "last":
-        if idx == total - 1:
-            return GuardResult(
-                ok=True,
-                message=(
-                    f"wave check last — wave_index={_scalar(idx)} is the last wave "
-                    f"(total={_scalar(total)})"
-                ),
-            )
-        return GuardResult(
-            ok=False,
-            reason=(
-                f"wave check last: not the last wave "
-                f"(current={_scalar(idx)}, total={_scalar(total)})"
-            ),
-        )
-
-    return GuardResult(ok=False, reason=f"wave check: unknown --expect value {_scalar(expect)}")
-
-
 _FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
@@ -1328,9 +823,9 @@ _FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 def check_artifact_status(spec_dir: Path, *, filename: str, expect: str) -> GuardResult:
     """A spec or plan artifact carries the expected `**Status:**` value.
 
-    Reasons here are PREFIX-FREE, like every other guard's. `check-spec-status.py`
-    prints its own `check-spec-status: ` prefix, and the engine composes its own —
-    so embedding one in the reason produced `check-spec-status: check-spec-status:
+    Reasons here are PREFIX-FREE, like every other guard's. the status checker
+    prints its own `status-check: ` prefix, and the engine composes its own —
+    so embedding one in the reason produced `status-check: status-check:
     …`, which the pre-change goldens caught immediately. A CLI prefix inside the
     guard layer is exactly the CLI concern this layer is supposed to be free of.
 
@@ -1392,6 +887,95 @@ def check_artifact_status(spec_dir: Path, *, filename: str, expect: str) -> Guar
         message=f"OK — Status: {expect} at {target}",
         data={"path": str(target), "status": token},
     )
+
+
+# ── plan grammar ──────────────────────────────────────────────────────────
+# The loop engine and the execution supervisor's projector share the task-section
+# walk and the `Depends on:` value parse. Only the engine uses
+# `section_depends_field`; the projector finds that line with its own field reader.
+# These names sit above the completeness marker, so the loaders that check the
+# marker refuse a file truncated before them, and they stay out of `__all__`,
+# which pins the guard surface.
+
+# Accepts both '## T<n>' (level-2) and '### T<n>' (level-3) headings for
+# backward compatibility with existing plans that predate the Phase-1 spec.
+TASK_HEADING_RE = re.compile(r"^#{2,3}\s+(T\d+[a-z]?)\b", re.MULTILINE)
+DEPENDS_LINE_RE = re.compile(r"^\*\*Depends on:\*\*\s*(.+)$", re.MULTILINE)
+_RANGE_RE = re.compile(r"(T\d+)\s*-\s*(T\d+)")
+TASK_ID_RE = re.compile(r"T\d+[a-z]?")
+_CROSS_MARKER_RE = re.compile(r"spec:([A-Za-z0-9._-]+)/(T\d+[a-z]?)")
+_CROSS_LEGACY_RE = re.compile(r"`(?!T\d+[a-z]?`)([A-Za-z0-9._-]+)`\s*(T\d+[a-z]?)")
+
+
+def local_dep_ids(field: str) -> set[str]:
+    """Local task IDs a `Depends on:` field names ahead of its first `(`.
+
+    Trailing parenthetical prose is authored commentary, not declaration, so the
+    field is truncated there. An ID written after that `(` is therefore not a
+    declared dependency for any caller: it is neither scheduled as an edge nor
+    reported as unknown. That is deliberate — widening it would change what
+    counts as a dependency for every caller of this helper, not just the
+    unknown-dependency check.
+    """
+    head = field.split("(")[0]
+    cleaned = _CROSS_MARKER_RE.sub("", head)
+    cleaned = _CROSS_LEGACY_RE.sub("", cleaned)
+    if not cleaned.strip() or re.fullmatch(r"\s*none\s*", cleaned, re.IGNORECASE):
+        return set()
+    ids: set[str] = set()
+    for lo, hi in _RANGE_RE.findall(cleaned):
+        ids.update(f"T{i}" for i in range(int(lo[1:]), int(hi[1:]) + 1))
+    ids.update(TASK_ID_RE.findall(cleaned))
+    return ids
+
+
+def parse_depends_on(
+    field: str, local_task_ids: Container[str]
+) -> tuple[set[str], list[tuple[str, str]]]:
+    """Parse a 'Depends on:' field value into local task IDs and cross-spec markers."""
+    head = field.split("(")[0]
+    cross = _CROSS_MARKER_RE.findall(head) + _CROSS_LEGACY_RE.findall(head)
+    return {t for t in local_dep_ids(field) if t in local_task_ids}, cross
+
+
+# One plan task's boundaries, as offsets into the plan text: `start` opens the
+# heading, `body_start` is just past it, and `end` is where the next task heading
+# begins, or the end of the text for the final task.
+TaskSection = namedtuple("TaskSection", ["task_id", "start", "body_start", "end"])
+
+
+def walk_task_sections(text: str) -> list[TaskSection]:
+    """Sole owner of the plan's task-section boundaries.
+
+    Every caller that needs to know which task owns a line resolves it here.
+    That is the point of the function rather than a convenience: the
+    unknown-dependency refusal in `detect_unknown_deps` must attribute a
+    `Depends on:` line to exactly the task `parse_plan` attributes it to. Were
+    the two to walk the boundaries separately and ever disagree, `schedule`
+    would refuse a plan it would otherwise have scheduled, or accept one whose
+    edges it then reads differently. Sharing the walk makes that agreement
+    structural instead of a coincidence maintained by hand.
+    """
+    matches = list(TASK_HEADING_RE.finditer(text))
+    return [
+        TaskSection(
+            task_id=m.group(1),
+            start=m.start(),
+            body_start=m.end(),
+            end=matches[i + 1].start() if i + 1 < len(matches) else len(text),
+        )
+        for i, m in enumerate(matches)
+    ]
+
+
+def section_depends_field(text: str, section: TaskSection) -> str | None:
+    """The raw `Depends on:` field value a task declares, or None.
+
+    Single-homed for the same reason as the walk above: the refusal and the
+    graph must read the same field text for the same task.
+    """
+    dm = DEPENDS_LINE_RE.search(text[section.body_start:section.end])
+    return dm.group(1) if dm else None
 
 
 # Last statement in the file, on purpose. A module truncated at a clean statement

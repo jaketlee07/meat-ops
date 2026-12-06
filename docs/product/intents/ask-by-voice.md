@@ -1,6 +1,7 @@
 # Ask a question aloud
 
 - **Status:** Draft
+- **Slug:** ask-by-voice
 
 
 ## Outcome

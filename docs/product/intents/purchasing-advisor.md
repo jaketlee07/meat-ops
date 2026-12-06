@@ -1,6 +1,7 @@
 # Purchasing advisor
 
 - **Status:** Draft
+- **Slug:** purchasing-advisor
 
 
 ## Outcome

@@ -1,6 +1,7 @@
 # App hosting: a false pass the AC-0014 test cannot rule out
 
 - **Status:** Draft
+- **Slug:** app-hosting-review-nits
 
 
 ## Outcome

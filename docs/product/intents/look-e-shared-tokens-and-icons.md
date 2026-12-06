@@ -1,6 +1,7 @@
 # Look E: named tokens for radius and title size, and one icon setup
 
 - **Status:** Fulfilled
+- **Slug:** look-e-shared-tokens-and-icons
 
 
 ## Outcome

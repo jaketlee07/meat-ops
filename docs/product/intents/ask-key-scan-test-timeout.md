@@ -1,6 +1,7 @@
 # Ask key-scan browser test can time out
 
 - **Status:** Draft
+- **Slug:** ask-key-scan-test-timeout
 
 
 ## Outcome

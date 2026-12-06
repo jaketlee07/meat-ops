@@ -4,43 +4,65 @@
 - **Owner:** <github-handle>
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** <!-- ADR-NNNN, RFC-NNNN, or "none" -->
-- **Brief:** <!-- optional: the delivery brief this spec was derived from (`docs/product/briefs/<slug>.md`); stamped by author-delivery-brief continue. Omit, or "none", for a spec authored directly. Distinct from Constrained by: this is product provenance, not a governance constraint. -->
-- **Discovery:** <!-- optional: the upstream discovery artifact this spec descended from (a decision brief / intent produced by an upstream discovery process), named by its stable id; the discovery-side sibling of Brief: (the spec→discovery up-edge a traceability check walks). Omit, or "none", for a spec authored without an upstream discovery. -->
-- **Contract:** <!-- contracts/<type>/<name> this spec defines or touches (see new-spec step 4b / CONVENTIONS § 4 Contracts), or "none" for a non-API feature. A contract surface is not just a synchronous REST API — an event interface or a backend-for-frontend (BFF) boundary is a contract too; name it here and author it under contracts/<type>/. -->
+- **Brief:** <!-- optional: the delivery brief this spec was derived from, written as `brief:<slug>`; stamped by author-delivery-brief continue. Omit, or "none", for a spec authored directly. Distinct from Constrained by: this is product provenance, not a governance constraint. -->
+- **Discovery:** <!-- optional: the upstream discovery artifact this spec came from; the discovery-side sibling of Brief:. For an intent, write its registered kind and `Slug:`, such as `outcome:<slug>`. The kind is `outcome` or `opportunity` when the intent's own `Kind:` line says so, `capability` when its `Level:` is `capability`, and `intent` for every other intent. For a research or notes file, write its repository-relative path. Omit it, or write `none`, when there is no upstream. -->
+- **Depends on:** <!-- optional: the work this spec waits for, as comma-separated typed references (`spec:<slug>`, `brief:<slug>`, or `<intent kind>:<slug>` with the intent kind named as for Discovery above) or a captured-item path. Omit, or write `none`, when it waits for nothing. A `- **Dependency receipts:**` line beside it keeps a completion or coordination receipt for a cited item; `close-work` writes it. The workspace.toml entry's `needs` stays `[]`. -->
+- **Contract:** <!-- contracts/<type>/<name> this spec defines or touches (see new-spec step 4b / `references/spec-and-plan-contract.md` § Contracts), or "none" for a non-API feature. A contract surface is not just a synchronous REST API — an event interface or a backend-for-frontend (BFF) boundary is a contract too; name it here and author it under contracts/<type>/. -->
 - **Shape:** <!-- optional: ui | service | data | integration | mixed — selects which `## Design (LLD)` sub-sections scaffold in plan.md (e.g. ui pulls in component decomposition + state & control flow; service pulls in interfaces & contracts + data & schema + resilience — the plan template carries the authoritative map). Omit, or "mixed", when the feature spans several or you're unsure; the plan then scaffolds the full set and you prune. Stack-neutral: it names the *kind* of work, never a framework. -->
+- **Risk triggers:** <!-- the work-loop risk triggers that fired, as tokens separated by commas, or `none`; the token table is in `references/spec-and-plan-contract.md` § Spec metadata contract. Write it while this spec is Draft; never change it after. -->
 <!-- If this spec intentionally has no criteria, remove the section below and add `- **Acceptance Criteria:** none — <one-line reason>` to the metadata header. -->
 
 > **Spec contract:** this document defines what "done" means. The implementing
 > PR must match this spec, or update it. Verification must be derivable from it.
 >
-> **Not every section is contract.** `Boundaries`, `Testing Strategy` and
-> `Acceptance Criteria` are what a completion gate reads, and an amendment
-> changes them. `Objective`, `Durable Outputs`, `Follow-ons` and `Assumptions`
-> are working material: they orient a reader and an author corrects them in place
-> as the work teaches, without an amendment and without a review round. A review
-> finding against working material is advisory — it cannot block, because nothing
-> gates the text it cites. Marking the tiers is the spec's job; honouring them
-> when a finding is adjudicated is the reviewing surface's.
+> **Not every section is contract.** `Agent Rules`, `Testing Strategy` and
+> `Acceptance Criteria` define completion. `Durable Outputs` is also protected
+> after approval: changing it needs an amendment. See
+> new-spec’s `references/spec-and-plan-contract.md`, “What needs an amendment
+> after approval,” for the full protected-section rule. `Outcome`, `What Changes`, `Follow-ons`
+> and `Assumptions` are working material: they orient a reader and an author
+> corrects them in place as the work teaches, without an amendment and without a review round.
+> A review finding against working material is advisory — it cannot block, because nothing
+> gates the text it cites. Marking the tiers is
+> the spec's job; honouring them when a finding is adjudicated is the reviewing
+> surface's.
 
 <!-- **Durable-spec fill.** This template governs work that needs a durable
-behavior contract for one delivery slice. Fill Objective, Boundaries, Testing
-Strategy, Acceptance Criteria, and Assumptions to the depth the durable work
-requires. The sibling plan carries the implementation and verification strategy.
+behavior contract for one delivery slice. Fill Outcome, What Changes, Agent
+Rules, Testing Strategy, and Acceptance Criteria to the depth the durable work
+requires, and Assumptions only where something is unresolved. The sibling plan carries the implementation and verification strategy.
 Eligible direct-light work does not create this artifact. -->
 
 <!-- **Present tense, as-built.** Write every body section below as if the
 feature already exists and always worked this way — no "will be", no
 "previously X, now Y", no deprecation timelines, no version-stamped history.
 The body describes the current contract; decision history lives in ADRs and the
-changelog. This applies to the spec body only — `plan.md` keeps its own
-changelog of how the approach evolved. -->
+release changelog. `plan.md` holds to the same rule: its `## Changelog` records
+approvals, not how the approach evolved. -->
 
-## Objective
+## Outcome
 
 <!--
-One paragraph. What are we building, who is the user, and what does success
-look like for them? Frame from the user's perspective, not the implementer's.
-Implementation detail belongs in `plan.md`.
+Two sentences, no more. The first names who this is for and what they get; the
+second says what success looks like for them. Frame from their perspective,
+not the implementer's, and leave implementation detail to `plan.md`. The cap is
+the point: an outcome that needs a third sentence is usually carrying a delta,
+which belongs in the section below, or a mechanism, which belongs in the plan.
+-->
+
+## What Changes
+
+<!--
+The delta, as bullets, for a human landing on this spec cold. It sits here —
+above every contract section — because a reader's first question is what moves,
+and a paragraph of Outcome does not answer it scannably.
+
+One bullet per change, each naming the thing that moves and where it lives. No
+rationale, no mechanism, no restating the Outcome in list form: a reader who
+stops after this section should know the shape of the change and nothing they
+would have to unlearn.
+
+- <what moves> — <where it lives>
 -->
 
 ## Durable Outputs
@@ -73,11 +95,21 @@ surface before implementation approval.
 | --- | --- | --- | --- | --- | --- |
 | <role> | <why applicable / why absent> | <resolved path, external locator, or required decision> | <owner role or workflow> | <test, guide, contract, release, or review evidence> | <what close-work must verify> |
 
-## Boundaries
+## Agent Rules
 
 The three-tier guard that keeps an implementing agent inside the lines.
 *Always do* applies without asking; *Ask first* requires human sign-off
 before proceeding; *Never do* is a hard rule, even under time pressure.
+A syscall, flag, helper name, or exact write order is mechanism that belongs in
+the plan's `## Design (LLD)`, not here.
+
+<!-- For supervised code runs, replace this example with the project's approved
+commands before approval. Each expected_exit must be the integer 0; a nonzero
+exit never passes. See work-loop/references/supervisor.md, Observed gates.
+```gate-declaration
+[{"argv": ["python3", "-m", "pytest", "tests", "-q"], "cwd": ".", "expected_exit": 0}]
+```
+-->
 
 ### Always do
 
@@ -106,7 +138,7 @@ before proceeding; *Never do* is a hard rule, even under time pressure.
 ## Testing Strategy
 
 Name the verification mode(s) this spec uses. The
-`work-loop` skill defines three:
+`work-loop` skill's PLAN step 7 defines the modes; common ones:
 
 - **TDD** — for logic with a compressible invariant.
 - **Goal-based check** — a one-liner verifies the outcome (a build
@@ -115,7 +147,7 @@ Name the verification mode(s) this spec uses. The
   outcome, for UX flows.
 
 A spec may pick one or mix them. State which mode each behavior falls
-under, and why. These three modes are the *altitude* of a check, not its
+under, and why. These modes are the *altitude* of a check, not its
 *surface*: a goal-based or manual-QA behavior may be verified by an
 **integration** test (two components together) or an **end-to-end (E2E)**
 test (the whole journey, as the user drives it) rather than a unit test —
@@ -134,8 +166,8 @@ a behavior, the behavior is too vague — sharpen it before moving on.
 <!--
 The verifiable goals that close this spec. Each item should be checkable
 without subjective judgement — a reviewer can read it and know whether it
-holds. Notation: `- [ ]` open, `- [x]` met (see CONVENTIONS § 4 Spec
-metadata contract). A newly Shipped spec has no open Acceptance Criteria.
+holds. Notation: `- [ ]` open, `- [x]` met (see the `new-spec` skill's
+`references/spec-and-plan-contract.md` § Spec metadata contract). A newly Shipped spec has no open Acceptance Criteria.
 
 This section owns criterion *shape*. Before writing criteria, work the six
 failure classes in the `new-spec` skill's `references/spec-authoring-rubric.md`
@@ -226,7 +258,7 @@ mere design detail:
 
 - A criterion names an observable outcome. Naming a function's parameters, a
   helper, or a call sequence is the give-away that the content belongs in the
-  plan. See the Objective guidance and `SKILL.md`'s design-doc anti-pattern for
+  plan. See the Outcome guidance and `SKILL.md`'s design-doc anti-pattern for
   the document-level distinction.
 
 - [ ] <observable outcome>
@@ -267,19 +299,45 @@ reference. Do not use this section to hide unfinished accepted intent.
 ## Assumptions
 
 <!--
-Audit trail for the assumption-surfacing checkpoint that ran when this
-spec was drafted (see `new-spec` SKILL.md step 3). Each item names how
-it was settled. This section is *not* the contract — it's the frame the
-contract was written under. The contract lives above (Objective,
-Boundaries, Testing Strategy, Acceptance Criteria).
+What is still unresolved, and nothing else. Each item is a question the
+contract rests on that nobody has answered yet — so a reader sees the open
+questions instead of scrolling a list of facts that are already settled.
 
-Format: `- <category>: <fact> (source: <path | URL | probe | user
-confirmation YYYY-MM-DD>)`
+A fact you settled is not an assumption, and how you checked it is not
+recorded here: that was the assumption checkpoint's evidence (`new-spec`
+SKILL.md step 3), and its job ended when the fact entered the contract. Route
+each settled fact by what it does. A fact that bounds what this delivery does
+goes into `Outcome` or `Agent Rules`. A fact that shapes how it is built goes
+into the plan's `## Design (LLD)` or `## Constraints`. There is no third
+destination, and nothing is left behind here as a receipt.
 
-- Technical: <fact> (source: <…>)
-- Process: <fact> (source: <…>)
-- Product: <fact> (source: user confirmation YYYY-MM-DD)
+Unresolved comes in three shapes, and all belong here.
 
-If an assumption later turns out wrong, fix the spec body in the same
-PR and add a one-line note here recording what changed and why.
+An **open question** — something that could still be answered:
+`- <category>: <open question> — <what it would change> (settled by: <who or
+what can answer it>)`
+
+A **named gap** — something that will not be answered on this delivery, such
+as a dependency that is absent or a corpus that is unreachable:
+`- <category>: <what is missing> — <what is therefore ungrounded>`
+
+A **defaulted assumption** — an item `new-spec` step 3 let proceed on a
+stated, reversible default, kept here so the owner reads it at spec approval:
+`- Defaulted: <category>: <item> — default: <what was built on>; if wrong: <what changes> (settled by: <owner>)`
+
+Write `none` when nothing is unresolved. An empty section and an unexamined
+one read the same.
+
+- Technical: <open question> — <what it would change> (settled by: <…>)
+- Product: <what is missing> — <what is therefore ungrounded>
+
+When an item is settled later, route the fact to its destination above and
+delete the line. An item still here at approval is a known gap in the
+contract, recorded on purpose.
+
+A settled fact that later turns out wrong is a different event, and it does
+not come back here. Fix it where it lives — the spec body, or the plan's
+design — in the same PR that finds it, and say in that PR what changed. The
+correction belongs in the artifact the fact was doing work in, not in a note
+about the checkpoint that filed it.
 -->

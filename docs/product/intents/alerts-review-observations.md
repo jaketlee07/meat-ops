@@ -1,6 +1,7 @@
 # Alerts: observations the review set aside
 
 - **Status:** Draft
+- **Slug:** alerts-review-observations
 
 
 ## Outcome

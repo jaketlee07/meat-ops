@@ -1,6 +1,7 @@
 # Zero-stock average after voids
 
 - **Status:** Fulfilled
+- **Slug:** zero-stock-average-recompute
 
 
 ## Outcome

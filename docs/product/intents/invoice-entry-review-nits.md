@@ -1,6 +1,7 @@
 # Invoice reading test gaps
 
 - **Status:** Draft
+- **Slug:** invoice-entry-review-nits
 
 
 ## Outcome
