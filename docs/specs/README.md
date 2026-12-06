@@ -1,8 +1,8 @@
 # Specs
 
-> Feature specifications and implementation plans. See
-> [`../CONVENTIONS.md`](../CONVENTIONS.md#4-specs-and-plans--docsspecsfeature)
-> for the spec / plan distinction and lifecycle.
+> Feature specifications and implementation plans. § Spec and plan below has
+> the distinction; § A spec is a delivery-time contract, not a permanent
+> constraint has how long one binds.
 
 Work that needs a durable delivery contract gets a directory:
 
@@ -37,3 +37,28 @@ cp "$SKILL/assets/plan.md" docs/specs/<feature-name>/plan.md
 ```
 
 Or invoke the `new-spec` skill by name in your agent.
+
+## Spec and plan
+
+`spec.md` is the contract: what the feature does, its boundaries, its testing
+strategy, and the acceptance criteria that close it. `plan.md` is the strategy:
+how it gets built, in tasks, with the construction tests designed up front.
+
+A spec's status moves `Draft` → `Approved` → `Implementing` → `Shipped`, and may
+end `Archived`. A plan's moves `Drafting` → `Approved` → `Executing` → `Done`.
+The two vocabularies are separate: plan words in a spec, or spec words in a
+plan, are a mistake a status lint can catch.
+
+Each spec carries its own state. Its `Status:` line says where it is, and its
+`Depends on:` line names the work it waits for; no separate index records
+either.
+
+## A spec is a delivery-time contract, not a permanent constraint
+
+A spec records what we agreed to build when we agreed it; once the feature
+ships it freezes and the code becomes the truth. An older spec that disagrees
+with today's change is the system moving on, not a rule being broken — correct
+it by superseding it, not by editing the body: its status line points at the
+decision record that supersedes it, and the instruction anyone still follows
+lives in a living file at the point of use. The full rule is the `new-spec`
+skill's `references/spec-and-plan-contract.md`.

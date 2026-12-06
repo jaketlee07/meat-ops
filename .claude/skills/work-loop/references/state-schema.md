@@ -1,242 +1,223 @@
-# Work-loop state
+# Work-loop run records
 
-A spec-driven loop carries a small amount of session-scoped state — which
-plan was approved, what wave is current, what findings the last review
-surfaced. Putting that in prose ("we cap at 5 iterations…") leaves it
-un-enforceable. Putting it on disk as data lets small tools gate each
-phase. Two tools own this in Phase 1:
+Execution scope: the separate records and protocol on this page apply to
+explicitly supervised runs and existing runs using this protocol. New session
+work uses [Session loop](session-loop.md), with the same required review depth
+and the existing verification ledger.
 
-- **`scripts/loop-engine.py`** — FSM phase tracker; writes `engine-state.json`
-  (gitignored); read-only except for `init`, `transition`, and `reset`.
-- **`scripts/loop-cohort.py`** — sole writer of `state.json`; owns all cohort
-  counters, hashes, and scheduling state.
+A full-mode run keeps its state where it can be checked: in Git commits, in
+committed records, and in a few local files. Putting a counter in prose ("we
+cap at 5 iterations…") leaves it un-enforceable; putting it in records one
+writer owns lets `work-supervisor.py status` derive the same answer every time.
 
-A third module reads this state but never writes it:
+One tool owns these records: **`scripts/work-supervisor.py`**. Nothing else
+writes them, and nothing is edited by hand. `status` reads them without writing,
+and every other verb derives the current action from them before it acts. Light
+mode and direct-light keep no supervisor run records; pre-approval and light
+review use the separate numbered review artifacts listed below.
 
-- **`scripts/_loop_guards.py`** — the shared read-only guard API. Every guard
-  decision the FSM needs lives here once and is called by three surfaces:
+## Where a run's facts live
 
-      loop-engine transition
-          -> in-process read-only guard API
-              -> safe state/artifact reads and validation
-                    `- lint-spec-status.py (the one canonical status parser)
+| Record | Written by | Committed | What it holds |
+| --- | --- | --- | --- |
+| Git history | each admitted step | yes | One commit per step (`implement`, `gate-fail`, `replan`, `review`, `terminal`, and the rest), each trailered with the run id. The supervisor re-derives the run from these on every call. |
+| `<spec-dir>/delivery/approvals.jsonl` | `start` | yes | The approval pair: the scope owner's and the plan reviewer's authority references, the run id, and the reviewed-envelope fingerprint and terminal intent they approved. |
+| `<spec-dir>/delivery/evidence.jsonl` | `report` | yes | Evidence receipts for gates, criteria, and review findings. Readiness is evaluated from these on every call. |
+| `<spec-dir>/delivery/review-selections.jsonl` | `report` | yes | One line per delivery subject and changed-path digest: the conditional reviewer roles selected and each omission with its reason. |
+| `<spec-dir>/delivery/review-decisions.jsonl` | `report` | yes | Reviewer reselections and accepted risks, each under the named human's authority reference. |
+| `<spec-dir>/delivery/effect-resolutions.jsonl` | `resolve-effect` | yes | A named human's decision about an external effect whose outcome could not be established. |
+| `<git-dir>/agentbundle-supervisor/gates/` | `park` | no | One record per spec for a gate waiting on a human: the gate, intent, code trust, both gate digests, and the commit parked. `gates` reads it. A record approves nothing. |
+| `<spec-dir>/.supervisor/run.json` | `start`, `next` | no | The status view below. Deleting it loses nothing. |
+| `<spec-dir>/.supervisor/journal.jsonl`, `security-events.jsonl` | `next`, refusals | no | The local request journal, and a line for each check that could not be verified. Deleting either neither reopens a closed attempt nor clears an owed confirmation. |
+| `<git-dir>/agentbundle-supervisor/<run-id>/` | `start`, `next`, `report` | no | The pinned digests of the installed supervisor files, the open attempt's manifest, issuance marks, and the not-red recovery record. |
+| `<spec-dir>/delivery/task-corrections.jsonl` | confirmed `report` | yes | Append-only `task-correction.v1` records; matching receipt supersessions append to `evidence.jsonl` in the same commit. |
+| `<spec-dir>/delivery/record-commits.jsonl` | `commit-record` | yes | `record-commit.v1` audits admitted manifest bindings alongside the declared ledger files. |
+| `<git-dir>/agentbundle-supervisor/<run-id>/exec-*.started.json`, `exec-*.completed.json`, `candidate-*.json` | `execute-gates` | no | Gate execution and the frozen Git tree binding. Admission consumes proof through a committed `Supervisor-Gate-Execution` trailer. |
+| `<git-dir>/agentbundle-supervisor/<run-id>/task-correction-request.json` | `correct-task` | no | The pending owner decision; its committed correction closes it. |
+| `.context/reviews/<review-run-id>/<round>-record.md` | `review-artifact.py record` | no | Strict JSON numbered review records, with cumulative budget snapshots. |
+| `<git-dir>/agentbundle-supervisor/<run-id>/review-budget.json` | admission and mutating supervisor steps | no | Current cumulative budget; the first approval commits the admission snapshot. |
+| `<common-git-dir>/agentbundle-checkout-<sha256-of-git-dir>.json` | `start`, terminal transitions | no | One checkout reservation, serialized across specs. |
+| `.loop-run/events.jsonl` | every admitted step | no | One line per supervisor step, in the event envelope that observers read. |
 
-      loop-cohort / check-spec-status CLI
-          -> the same read-only guard API
-              -> CLI-specific printing and exit codes
+Never edit a record under `delivery/` by hand: an edit by anything but the
+supervisor refuses the next verb with `foreign-delivery-edit`.
 
-  It is deliberately absent from the writers above: it mutates nothing, creates no
-  file, and never takes a lock. `loop-engine.py` used to reach these decisions by
-  spawning `loop-cohort.py` and `check-spec-status.py` as child interpreters — up to
-  three per transition — so one transition is now one Python process. Reads are
-  bounded (8 MiB cap, `O_NOFOLLOW`, `O_NONBLOCK`, regular-file and dev/ino checks)
-  because the child process's subprocess timeout used to supply that bound, and an
-  unbounded read inside the engine's critical section can outlast the lock's
-  stale-after threshold.
-
-State mutation is owned exclusively by these tools. Do not edit either JSON
-file by hand or bypass the `--expect-run-id` guard — the tools guarantee
-atomic writes, fingerprint algorithm consistency, and hash-first /
-write-second ordering.
-
-**Fields in `state.json` (Phase 1):**
-
-| Field | Meaning |
-|---|---|
-| `schema_version` | Must be `1`. Forward-mismatch check on every read. |
-| `run_id` | UUID generated by `loop-engine init`, copied into cohort by `loop-cohort init --run-id`. Both files must carry the same `run_id`; mismatches abort every mutation. |
-| `feature` | Spec directory name (informational). |
-| `plan_review_status` | `pending` until `approve-plan`; `approved` after. Checked by `plan check-current`. |
-| `approved_spec_hash` | `sha256(canonical_contract(spec.md))` at the time of `approve-plan`. Canonical form: see *What the pin covers* below. |
-| `approved_plan_hash` | `sha256(canonical_contract(plan.md))` at the time of `approve-plan`. Canonical form: see *What the pin covers* below. |
-| `plan_hash` | `sha256(canonical_contract(plan.md))` at the time of `schedule`. Canonical form: see *What the pin covers* below. `schedule check-current` verifies plan.md hasn't changed since scheduling. |
-| `schedule_waves` | List of waves (each a list of task IDs), produced by `schedule`. Empty until `schedule` runs. |
-| `current_wave_index` | 0-based index into `schedule_waves`. Advanced by `wave advance`. |
-| `completed_task_ids` | Ordered task IDs completed before a controlled contract amendment. Preserved across reapproval. |
-| `completed_task_section_hashes` | Exact SHA-256 pins for completed task sections. `approve-plan` and `schedule` refuse an amended plan that edits, removes, or renames one. |
-| `completed_task_evidence` | Stable bounded gate/review evidence references keyed by completed task ID. Every completed task must retain at least one reference across amendment. |
-| `amendment_history` | Bounded append-only snapshots of prior approved hashes, schedule position, completed task pins/evidence, owner authority, and follow-on reason. |
-| `amendment_pending` | Replay marker for the current controlled amendment; enables either engine/cohort crash window to complete without double snapshots. |
-| `implementation_retry_count` | Number of distinct implementation cycles, incremented by `record-attempt`. |
-| `max_implementation_retries` | Cap; `check --phase gates-failed` exits non-zero when `implementation_retry_count >= max`. Default: `5`. |
-| `last_record_attempt_cycle_id` | `<run_id>:<seq>` of the last recorded attempt; used for idempotency — a repeated cycle-id is a no-op. |
-| `review_round_count` | Total review rounds (all outcomes), incremented by `review record --fingerprint`, either raw-clean form (`--direct-clean-file`, `--structural-clean-file`), `--report`, and `--all-skipped`. |
-| `review_retry_count` | Findings-only review rounds; incremented by `review record --fingerprint` only (not either raw-clean form, `--report`, or `--all-skipped`). Two verbs enforce the cap against `max_review_retries`: `check --phase review` (and so the `findings-remain` transition) refuses at or above it, and `review record --fingerprint` itself refuses rather than writing past it — with or without `--operation-id`, since a guard an agent can evade by dropping a flag is not a guard. A replay of an already-recorded round is exempt: it writes nothing, so there is nothing to cap. |
-| `last_review_clean_source` | Which form closed the most recent clean round: `"direct-clean"`, `"structural-clean"`, or `"report"`. `null` until a clean round is recorded. Resumption reads this to replay the original form; artifact presence cannot answer it, because an evicted artifact and a direct clean look identical on disk. |
-| `last_review_clean_digest` | SHA-256 of the artifact that clean round rested on — the raw reviewer return for either raw-clean form, the adjudication report for `--report`. `null` until a clean round is recorded, and `null` for a `--report` round whose file became unreadable after classification. |
-| `last_review_record_operation_id` | `<run_id>:<transition_sequence>` of the round most recently recorded under an operation id, or `null`. Supplied by the caller — this writer never reads `engine-state.json` — and read back to tell a completed write from one that never landed. |
-| `last_review_record_payload_digest` | `sha256("<form>\n<payload>")` of the payload recorded under that id: the sorted deduplicated fingerprint list, the artifact digest for either clean form, or the empty string for `--all-skipped`. Stored, never derived on read — a recording round overwrites `finding_fingerprints` and leaves `last_review_clean_source` untouched, so `state.json` stops describing an earlier round's payload as soon as the next round lands. A repeat under the same id with a matching digest is a completed write and changes nothing; a differing digest is refused. A round whose digest cannot be computed is refused rather than recorded, so no recorded id is ever undecidable. |
-| `max_review_retries` | Cap. Default: `5`. See `review_retry_count` for the two verbs that enforce it, and *Changing a cap* below for the two ways past it. |
-| `finding_fingerprints` | `sha256("<file>\|<line>\|<title>")` per finding in the last findings round. Written by `review record --fingerprint`; compared across rounds by `review inspect`. Two parts of that preimage move while the finding does not: `<line>` shifts when a repair edits above it, and `<title>` carries the finding's ordinal from the reviewer's numbered list, so retiring an earlier finding renumbers the survivors. Equality across rounds is therefore rare even when the findings recur. |
-| `previous_finding_fingerprints` | `finding_fingerprints` from the round before last. Rotated atomically with `finding_fingerprints` by `review record`. |
-| `auto_parallel` | Always `false` in Phase 1; `dispatch-decision` and `auto-parallel` verbs are disabled. |
-| `last_commit_sha` | Latest commit SHA (informational; set externally). |
-| `worktrees` | Always `[]` in Phase 1; `worktree` verbs are disabled. |
-
-**Fields absent in Phase 1 (reserved for Phase 2):**
-
-`token_budget_used_pct`, `token_budget_cap_pct`, `consecutive_same_error_count`,
-`consecutive_same_error_threshold`, `iteration_count`, `max_iterations`.
-
-A `state.json` that contains any Phase-2 field was written by a pre-Phase-1
-tool. Run `loop-cohort reset` and re-init.
-
-**Fields in `engine-state.json` (Phase 1):**
-
-| Field | Meaning |
-|---|---|
-| `schema_version` | Must be `1`. |
-| `run_id` | Same UUID as `state.json.run_id`. Set at `loop-engine init`. |
-| `feature` | Spec directory name. |
-| `mode` | `code` or `spec-plan`. Fixed at init; drives FSM table selection. |
-| `state` | Current FSM state. Legal values: `SPEC-PLAN-DRAFTING`, `SPEC-PLAN-REVIEW`, `SPEC-HUMAN-GATE`, `PLAN-HUMAN-GATE`, `SPEC-PLAN-APPROVED`, `CODE-IMPLEMENTATION`, `CODE-VERIFICATION`, `CODE-REVIEW`, `CODE-HUMAN-GATE`, `DONE`. |
-| `last_event` | Most recent FSM event. Legal values: `null` (initial state before any transition), `spec-ready`, `reviewers-clean`, `spec-approved`, `spec-rejected`, `plan-approved`, `plan-rejected`, `plan-locked`, `contract-amendment`, `wave-complete`, `wave-passed`, `gates-clean`, `gates-failed`, `findings-remain`, `blocker-applied`, `done`. |
-| `last_event_context` | Event-specific payload; `{completed_wave_index: N}` for `wave-passed`, or the amendment ID plus bounded owner-authority, follow-on-reason, and task-bound completed-evidence references for `contract-amendment`. |
-| `transition_sequence` | Monotonically increasing counter, incremented on every successful transition. |
-| `last_transition_at` | ISO-8601 UTC timestamp of the last transition. |
-
-**Human-wait states.** `SPEC-HUMAN-GATE`, `PLAN-HUMAN-GATE`, and `CODE-HUMAN-GATE`
-are in `_HUMAN_WAIT_STATES`; `loop-engine status` reports `pending_human_wait: true`
-while in any of these states. `SPEC-PLAN-APPROVED` is **not** in `_HUMAN_WAIT_STATES`
-— it is a durable intermediate state reached after both approvals, allowing the agent
-to proceed to cohort operations without another human signal.
-
-**Key event semantics:**
-- `spec-approved` — scope decision accepted; fires from `SPEC-HUMAN-GATE`; guard: `spec.md Status == Approved`.
-- `plan-approved` — build-strategy accepted; fires from `PLAN-HUMAN-GATE`; guard: `plan.md Status == Approved`.
-- `plan-locked` — approved baseline sealed; fires from `SPEC-PLAN-APPROVED`; guard (code mode): `spec.md Status == Approved` + `plan check-current --require-schedule`; guard (spec-plan mode): `spec.md Status == Approved` + `plan check-current`.
-- `spec-rejected` — scope rejected; fires from `SPEC-HUMAN-GATE`; no guard; target: `SPEC-PLAN-DRAFTING`.
-- `plan-rejected` — build strategy rejected; fires from `PLAN-HUMAN-GATE`; no guard; target: `SPEC-PLAN-DRAFTING`.
-- `contract-amendment` — code-mode-only return from `CODE-IMPLEMENTATION` to `SPEC-PLAN-DRAFTING`; requires explicit owner-authority, stable follow-on reason, and at least one stable evidence reference for every completed task. Each repeated CLI reference uses `Tn=<stable-ref>`. It snapshots and pins completed work, clears only remaining approval/schedule state, and reuses the ordinary review, human-gate, approval, scheduling, and `plan-locked` path. Exact replay completes either cross-file crash window without a second history entry.
-
-**Fields on each `.loop-run/events.jsonl` line.** `loop-engine transition`
-appends one line per transition. The first seven fields identify the
-transition; the rest let a consumer answer questions the transition alone
-cannot.
+## `run.json`
 
 | Field | Meaning |
 | --- | --- |
-| `seq` | Transition sequence number, starting at 1. |
-| `run_id` | The run's UUID; matches both state files. |
-| `spec` | Spec directory, repository-relative where resolvable. |
-| `from` | State being left. |
-| `event` | FSM event fired. |
-| `to` | State entered. |
-| `at` | When the transition happened, `%Y-%m-%dT%H:%M:%SZ`. |
-| `phase_started_at` | When the `from` state was entered, so consecutive phases abut. On the first line this is what `init` wrote, which is the run's start. |
-| `phase_s` | Whole seconds spent in `from`. Never negative. `null` when either timestamp is unusable. |
-| `result` | What the gate decided: `success` or `failure`. `null` when the transition is a handoff or wave boundary rather than a decision. |
-| `awaiting_input` | `true` when `to` is a state that waits on a human decision. |
-| `waived` | `true` when this transition carried `--allow-retry-cap-override`. |
-| `budgets` | The cohort retry counters and their caps at transition time: `implementation_retry_count`, `max_implementation_retries`, `review_retry_count`, `max_review_retries`. |
+| `run_id` | The run's identity, `run-` and 16 hexadecimal characters. |
+| `active` | `true` while the run has a run id and is not terminal. |
+| `stage` | `admitted`, `implementing`, `gating`, `reviewing`, `awaiting-human`, or `terminal`. |
+| `gate_pending` | `true` while an open `human-decision` request waits for an answer. |
+| `gate_question` | The question that request puts to the human; supervisor-authored text. |
+| `review_budget` | The cumulative snapshot defined below; readiness exposes the same budget. |
+| `refusal` | The standing refusal (`code`, `owner`, `detail`) or an empty object. |
 
-`result` records a decision and nothing about attempt counts. How many
-attempts a run has taken comes from counting the events themselves — a
-per-line count would be a second home for a fact this log already answers.
+`status --json` adds `terminal`, `retry_count` and `retry_cap`, `readiness`, the
+`tasks` (`task_id`, `position`, `title`, `complete`), `recovery_decisions`,
+`recovery_leftovers`, and the current `request`. The full status surface is
+described in [Supervisor status](supervisor.md#status-resume-and-the-retry-cap).
 
-**A cap reached without an override writes no line.** A run that exhausts its
-budget therefore goes quiet rather than saying why it stopped, so to a reader
-of this log alone that case is indistinguishable from a stall. Check the cohort
-state when a run ends without a terminal transition.
+## What the plan contributes
 
-**`budgets` and the guard can disagree.** The guard resolves an absent or
-non-integer cap to its own default and enforces that; this snapshot reports
-only what `state.json` actually holds, using `null` for anything it cannot
-read. A line may therefore show no cap for a run the guard is about to refuse.
+The supervisor projects tasks from the plan's `### T<n>:` sections: `Depends on:`,
+`Touches:`, `Tests:` with any `stub` fences, `Done when:`, and `Effects:`. A
+task's identity is derived from its title without its number, and its revision
+is a digest of the content that decides what the task asks for, stub fences
+included. A task is complete when the commits and receipts the supervisor made
+for its current revision say so, so a change to a task's text makes a new
+revision, while a change elsewhere in the plan leaves finished tasks finished.
 
-Two properties consumers depend on. A field that cannot be determined is
-`null` and is still present, because a key that disappears reads as zero to
-anything summing durations or comparing a counter against its cap. And the
-counters are *copied* here, not owned here — `loop-engine transition` moves
-none of them, so a line records the values as they stood when it was written.
+What the approval covers is the **reviewed execution envelope** and the terminal
+intent. A plan edit that leaves both unchanged is committed by `next` as a
+`replan` step with no approval. A change to either is refused, naming the
+amendment or the plan-review authority that owns it.
 
-Timestamps are whole seconds, so `phase_s` is a whole-second figure. That is
-adequate for agent-paced phases and not for anything shorter.
+## The retry count
 
-**Exit contract — `check`.** `loop-cohort check --phase <phase>` exits 0 when
-the phase is satisfied and non-zero when it isn't, with a one-line reason on
-stderr. Treat non-zero as "stop and surface."
+`retry_count` counts `gate-fail` steps in the run's history. At the cap
+(`implementation_retry_cap` in `supervisor-policy.json`, five by default) the
+run is stopped with a `retry-cap` decision that no replan, amendment, or new
+approval resets, and `status --check` exits 3.
 
-**Exit contract — `plan check-current`.** A separate read-only verb with its
-own contract: exits 1 with `plan_review_status: pending` during PLAN (the
-expected cue to run pre-EXECUTE reviewers — not a stop signal), and exits 0
-after the G-plan sequence completes (`spec-approved` → `plan-approved` →
-`approve-plan` → (code mode) `schedule` → `plan-locked`).
+## Repeated findings
 
-A third exit-1 mode: the verb also refuses when a pinned artifact's status
-token has regressed out of its legal post-approval set (spec.md must be
-`Approved` / `Implementing` / `Shipped`; plan.md `Approved` / `Executing` /
-`Done`). An absent or unparseable token is skipped, not stopped. This replaces
-the status-regression detection the byte hash used to provide incidentally.
+`review-artifact.py inspect --run-id <uuid> --json`, which pre-approval and
+light-mode review use, returns `matches_previous_round: true` when a round's
+fingerprint set equals the previous round's exactly. Surface it; it starts no
+transition and stops no loop. It is not a stasis detector and bounds nothing by itself. The cumulative
+budget and the retained caps are separate guards; their procedure lives in
+[Pre-EXECUTE review](pre-execute-review.md#review-round-budget) and
+[Supervisor review](supervisor.md#cumulative-review-budget).
 
-**What the pin covers.** The approved baseline pins the *scope a human
-approved*, not the loop's own **bookkeeping**. **Canonical form** = CRLF→LF +
-strip trailing whitespace per line + normalize the preamble `**Status:**`
-*token* (a span-bounded splice of the token only) + normalize checkbox bracket
-contents (`[x]`→`[ ]`). Checkbox scope follows the artifact: in `spec.md` only
-inside the Acceptance Criteria section, since a checkbox elsewhere would be a
-`Never do` item; in `plan.md` file-wide, because a plan has no such section and
-its checkboxes are task progress. The preamble status token and
-progress checkboxes are normalized out, because this skill mandates writing
-them after approval (`Status: Implementing` before code, `Shipped` and every
-AC `[x]` at finish, plan `Done`) — pinning them made these verbs fail by
-construction one step after `approve-plan`. Everything else stays pinned:
-acceptance-criterion text, task text, `Depends on:` edges, a `(deferred:
-<slug>)` annotation, a re-indented criterion, and any free text appended
-after the status token on the status line.
+## Troubleshooting
 
-**Repeated findings.** `review inspect --json` returns
-`matches_previous_round: true` when a round's fingerprint set equals the
-previous round's exactly. Surface it; it starts no transition and stops no
-loop. It is not a stasis detector and bounds nothing — `max_review_retries`
-is what bounds a review loop.
+| Symptom | Cause and answer |
+| --- | --- |
+| A refusal `code` | Look it up in [`supervisor.md`](supervisor.md#refusals-and-their-owners): its one table lists every code, its cause, and the answer. |
+| `run.json` missing or unreadable | Run `status` to inspect derived state or `next` to rewrite the local view. |
+| Records written by an earlier release | Existing pins determine the gate protocol; see [Observed gates](supervisor.md#observed-gates). Unknown record versions refuse rather than becoming proof. |
 
-**Atomic writes.** Both tools update their JSON files through
-`tempfile.mkstemp` + `os.replace`. A partial-write cannot present as malformed
-JSON and falsely stop the loop.
 
-**State lock.** Atomic writes are not enough on their own: a *verb* reads, then
-decides, then writes, and a concurrent verb's write landing inside that window
-is lost silently. So every mutating verb holds a sibling lockfile
-(`state.json.lock`, `engine-state.json.lock`) across its whole read-decide-write,
-and `loop-engine transition` holds it through the outbox append as well. Both
-files are gitignored, lockfile included.
+## Execution and correction schemas
 
-What you may see:
+These are closed records with `schema_version: 1`: missing or extra fields,
+unknown versions, or unreadable bytes refuse. Storage and commit disposition
+are in the table above.
 
-- **`could not acquire … within 10s (recorded holder pid N)`** — another verb is
-  mid-mutation. The verb refuses without writing; re-run it.
-- **`a lock path must be a regular file`** — something other than a lockfile sits
-  at that path (a stray directory or symlink). Refused at once rather than
-  waited on; remove it.
-- **`lost … mid-mutation`** — this run's lock was reclaimed as stale while it was
-  working, so its write may have been overwritten. Re-read the state before
-  trusting it.
+`gate-execution.v1` uses `type`, `execution_id`, `run_id`, `request_id`,
+`issuance_id`, `task_revision` (SHA-256 or null for final gates),
+`candidate_tree_digest`, `gate_declaration_digest`, `commands`, and `outcome`.
+New records also hold `runtime`: `scratch`, `supervisor_pid`, `supervisor_start`,
+and `processes` (each with `pgid` and `start`). The started checkpoint atomically
+adds each identity before the gate is released. Completed records are immutable.
+Earlier records without `runtime` remain readable. An orphan's `.recovered`
+marker records cleanup only; it never serves as completed execution proof.
+Recovery requires confirmed supervisor absence or a different process start
+time. Unreadable start times leave execution and scratch alone.
+Each command has `argv`, `cwd`, `expected_exit` (the integer 0), observed `exit_code` (integer
+or null), `timed_out`, `stdout_digest`, and `stderr_digest`. Digests are
+lowercase SHA-256. `outcome` is `started` with no commands, or completed
+`passed` or `failed`. A pass requires every observed exit code to be 0 and
+no timeout, regardless of the declaration. The separate candidate manifest has `schema_version`, `tree`
+(the frozen Git tree object), `candidate_tree_digest`, and `mode_tree_digest`.
+The latter hashes sorted path, mode, and blob identity for every frozen entry.
+`candidate-<mode_tree_digest>.json` is checked before reuse;
+`candidate-<execution_id>.json` binds those exact manifest bytes to the execution.
+Admission checks both manifests and commits their entries, including modes.
+The older `candidate-<candidate_tree_digest>.json` snapshot is diagnostic only
+and supplies no admission proof. The closed execution record is unchanged.
+Neither file is committed; the admission trailer binds consumption to its commit.
+`pins.json` holds the protocol marker described in
+[Observed gates](supervisor.md#observed-gates).
 
-A lock left behind by a killed process is reclaimed automatically after
-**5 minutes**; to clear one sooner, delete the `.lock` file beside the state file
-it names. A lockfile whose contents this tool did not write is never deleted
-automatically — it is reported so a human can look.
+`task-correction.v1` uses `type`, `correction_id`, `run_id`, `task_id`,
+`task_revision`, `target_commit`, unique `affected_receipt_ids`, `reason`,
+`authority_ref`, and positive `invalidation_epoch`. Epochs increase by one;
+the correction commit must exist in run history. Derivation ignores prior
+completion of the task and transitive dependents before that epoch. Receipt
+identities retain affected dependencies even if a later replan removes an edge.
+The supervisor appends supersessions rather than deleting earlier evidence.
 
-**Lifecycle.** Both `state.json` and `engine-state.json` are run-local
-(survives session boundaries; gitignored). A resuming session reads them via
-`loop-engine status` and `loop-cohort identity` / `loop-cohort status`. For
-corrupt-pair recovery or a deliberate new run, reset first: run `loop-engine reset` and
-`loop-cohort reset` before `init`. The template for `state.json` is at
-[`assets/state.json`](../assets/state.json); `engine-state.json` has no
-template — `loop-engine init` writes it from code.
+## Controller record schemas
 
-**Changing a cap.** Edit `assets/state.json` to change the starting value for
-newly-initialized specs. To change the cap for a running spec, edit that
-spec's own (gitignored) `docs/specs/<feature>/state.json` directly — the only
-sanctioned by-hand write; all other mutations go through `loop-cohort`.
+The controller supplies `record-manifest.v1`, a closed JSON object with
+`schema_version: 1`, `type: "record-manifest.v1"`, `run_id`, `base_commit`,
+`envelope_fingerprint`, and nonempty `entries`. Each entry has exactly `path`,
+`kind`, `old_sha256`, and `new_sha256`. `kind` is a nonempty descriptive category
+of at most 128 characters, never an authority claim. `old_sha256` is null for
+an absent file; other digests are lowercase SHA-256 of the exact file bytes.
+Paths are unique exact files from the approved allowlist. Keep the manifest
+outside the changed path set; it is input, not automatically committed.
 
-**Going past the review cap once, without changing it.** Pass
-`--allow-retry-cap-override` to *both* `loop-engine transition <spec-dir>
-findings-remain` and the matching `loop-cohort review record`. Either half alone
-desyncs the pair: the recording half writes a round the engine will not
-transition on, and the transition half advances into a round the recording will
-refuse. The waiver covers one round, so a second deliberate round needs both
-flags again. It exists for a human who has looked at why the loop is not
-converging; an agent running unattended stops and surfaces the cap instead. The
-implementation cap at `gates-failed` has no equivalent — reset is its only exit.
+`record-commit.v1` has the same fields and entries, changes `type` to
+`record-commit.v1`, and adds `manifest_digest`. The digest is SHA-256 of the
+canonical manifest JSON (sorted keys, compact separators, trailing newline).
+The audit row and declared record bytes are committed together with operation
+`commit-record` and step `record:<manifest_digest>`. This never auto-adopts
+commits based on their paths or trailers.
+
+## Review-budget and checkout records
+
+The closed budget has `schema_version: 1`, `kind: "review-budget.v1"`, and
+`review_run_id`. `rounds` maps `spec-stage` and `implementation` to nonnegative
+counts; `repairs` maps finding classes to counts. `active_hours` is finite and
+nonnegative; `retries`, `finding_records`, and `failed_task_gates` are
+nonnegative integers. `code_review_rounds` maps unit identities to counts.
+`phases` maps each phase to `subject` (text or null) and `open_findings`, whose
+entries have `fingerprint` and nullable `rule_ref`. `last_phase` is a phase or
+null. `extension` is null or `{phase, round, authority_ref}`, binding the next
+allowed round to its owner's reference.
+
+Numbered review records add `review_phase`, `review_subject`, `finding_rules`
+(fingerprint to rule), `extend_review`, and `review_budget`. The tool rebuilds
+and validates snapshots from those records. An implementation recorder reads a
+matching extension from this checkout's run-store budget without needing a second
+`--extend-review`. It embeds `supervisor_budget` in that numbered record, carries
+forward its counters, and records the consumed extension and owner reference.
+Replay retains the grant for its exact round; the next round needs a new grant.
+`start --review-run-id` imports
+the same identity and counters into the run store and initial committed
+approval. Later mutating steps checkpoint the local budget; derived counts
+never fall below the checkpoint after replan or adoption. A missing budget
+beside pins without `gate_execution_protocol` is rebuilt from numbered records
+and atomically checkpointed. Its identity comes from the approval snapshot or,
+without one, the deterministic supervisor-run-derived UUID. The import uses a
+separate checkpoint lock because state derivation also runs under the run lock.
+Missing budgets beside current protocol pins and existing malformed budgets
+refuse; a store-less checkout can use the approval snapshot. Extension decisions commit to `delivery/review-decisions.jsonl`
+and carry `Supervisor-Review-Budget-Round` and `Supervisor-Authority-Ref`
+trailers so replay restores the grant without minting another.
+
+Without an imported identity, admission derives `review_run_id` deterministically
+from the supervisor run identity. Repeating admission after a crash keeps it.
+
+The supervisor measures time from a request's first issuance to its report
+with its own clock. Confined run-store files named
+`request-time-<SHA-256 of request_id>.json` contain `schema_version: 1`, `run_id`,
+and `issued_at`. They are local, not committed; repeated `next` calls retain
+the first timestamp. Accepted reports checkpoint `report-times.json` in the
+run store, with `schema_version: 1`, `run_id`, and `seconds` mapping each
+request identity to its elapsed seconds. This local file also covers reports
+that make no commit. An admitted report's commits carry
+`Supervisor-Active-Request` and `Supervisor-Active-Seconds`. Budget replay
+merges the local timings and commit trailers once per request and adds
+imported active hours, so a crash after commit cannot lose or double count
+measured time. Backward clock movement contributes zero. Older requests
+without timestamps contribute no measured time. The standalone `record` CLI
+supplies no elapsed time; zero does not prove that no review time was spent.
+Implementation phase counts come from
+numbered records; typed supervisor reports alone do not create those records.
+The existing code-review unit counter remains a separate derived guard.
+
+The checkout reservation is a closed object with `schema_version: 1`, `run_id`,
+and `spec_rel`; JSON null means released. Its filename hashes the pinned
+working-tree Git directory, so linked worktrees have separate reservations in
+the shared common Git directory. It is local and uncommitted. Admission
+serializes reservation checks and the start transition; a reservation for an
+absent run store is stale. Release holds the checkout lock then the run lock,
+refreshes HEAD and re-derives terminal state; a reopened run keeps its reservation.
+The approval records `allow_primary_checkout` as a
+boolean. See [Before start](supervisor.md#before-start) for the override and
+release behavior.

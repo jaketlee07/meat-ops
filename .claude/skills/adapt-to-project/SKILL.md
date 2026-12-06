@@ -147,6 +147,12 @@ point. Present the diagnosis first and obtain approval before each write. Merge
 into an existing root or scoped file without overwriting unrelated guidance.
 Do not batch-apply inferred findings.
 
+When the adopter asks, this skill may seed verify entries for the surfaces it
+found, in the same format and locations `work-loop` uses (see
+[verification modes](../work-loop/references/verification-modes.md#verify-entries)).
+Offer each entry for approval like any other write. `work-loop` does not
+depend on this skill having run.
+
 ## Pre-flight
 
 Before any proposal, read **both** scopes' state files and surface
@@ -348,7 +354,7 @@ No "execute as cross-scope" outcome exists.
 **Contract relocation.** Many adopters keep interface contracts in
 non-canonical locations — `api/openapi.yaml`, a root `swagger.json`, a top-level
 `proto/`, `schemas/`. On adapt, walk the adopter tree for these and propose
-relocating each into the canonical `contracts/<type>/` layout (CONVENTIONS § 4
+relocating each into the canonical `contracts/<type>/` layout (the `new-spec` skill's spec-and-plan contract reference § 4
 *Contracts*) — per-finding accept / edit / decline, recorded at **repo scope**
 (contracts are repo artifacts, so no cross-scope move). Creating the `contracts/`
 root to do so is the **narrow anti-pattern exception** below; absent that
