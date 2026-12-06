@@ -1,6 +1,7 @@
 # Corrections review leftovers
 
 - **Status:** Draft
+- **Slug:** corrections-review-nits
 
 
 ## Outcome

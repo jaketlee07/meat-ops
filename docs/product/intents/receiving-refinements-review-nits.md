@@ -1,6 +1,7 @@
 # Receiving refinements: two review nits deferred at build
 
 - **Status:** Draft
+- **Slug:** receiving-refinements-review-nits
 
 
 ## Outcome

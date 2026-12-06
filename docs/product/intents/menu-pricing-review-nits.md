@@ -1,6 +1,7 @@
 # Menu-pricing review refinements
 
 - **Status:** Fulfilled
+- **Slug:** menu-pricing-review-nits
 
 
 ## Outcome

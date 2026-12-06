@@ -1,6 +1,7 @@
 # Alerts: two design nits deferred at build
 
 - **Status:** Draft
+- **Slug:** alerts-review-nits
 
 
 ## Outcome

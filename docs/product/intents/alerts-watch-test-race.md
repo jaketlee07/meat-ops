@@ -1,6 +1,7 @@
 # Alerts browser test races the watch
 
 - **Status:** Draft
+- **Slug:** alerts-watch-test-race
 
 
 ## Outcome

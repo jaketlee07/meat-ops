@@ -1,6 +1,7 @@
 # Seed-data privacy: two review points set aside at build
 
 - **Status:** Draft
+- **Slug:** seed-data-privacy-review-nits
 
 
 ## Outcome

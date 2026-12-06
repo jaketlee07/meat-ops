@@ -1,6 +1,7 @@
 # Seed data privacy
 
 - **Status:** Fulfilled
+- **Slug:** seed-data-privacy
 
 
 ## Outcome

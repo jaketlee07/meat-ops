@@ -1,6 +1,8 @@
 # Hosted project: load the business's real data
 
 - **Status:** Draft
+- **Slug:** hosted-real-data-load
+- **Depends on:** intent:hosted-hardening-check
 
 
 ## Outcome

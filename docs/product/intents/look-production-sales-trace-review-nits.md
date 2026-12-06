@@ -1,6 +1,7 @@
 # Look E leftovers: figures, labels, and pickers that fit their space, waiting buttons, and Receiving's result under a tall stock card
 
 - **Status:** Fulfilled
+- **Slug:** look-production-sales-trace-review-nits
 
 
 ## Outcome

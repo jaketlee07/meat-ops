@@ -1,6 +1,7 @@
 # Hosted project: check what the rollout's security review could not reach
 
 - **Status:** Draft
+- **Slug:** hosted-hardening-check
 
 
 ## Outcome

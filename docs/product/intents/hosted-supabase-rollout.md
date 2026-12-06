@@ -1,6 +1,7 @@
 # Hosted Supabase rollout
 
 - **Status:** Fulfilled
+- **Slug:** hosted-supabase-rollout
 
 
 ## Outcome

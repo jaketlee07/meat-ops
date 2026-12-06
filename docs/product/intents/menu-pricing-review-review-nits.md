@@ -1,6 +1,7 @@
 # Menu-pricing review: one review nit set aside at build
 
 - **Status:** Draft
+- **Slug:** menu-pricing-review-review-nits
 
 
 ## Outcome

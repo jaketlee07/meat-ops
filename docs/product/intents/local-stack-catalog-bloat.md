@@ -1,6 +1,7 @@
 # Local stack: catalog bloat from the Realtime slot
 
 - **Status:** Draft
+- **Slug:** local-stack-catalog-bloat
 
 
 ## Outcome

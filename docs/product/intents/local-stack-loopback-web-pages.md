@@ -1,6 +1,7 @@
 # Local stack reachable from web pages through loopback
 
 - **Status:** Draft
+- **Slug:** local-stack-loopback-web-pages
 
 
 ## Outcome

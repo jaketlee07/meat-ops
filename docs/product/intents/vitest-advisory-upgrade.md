@@ -1,6 +1,7 @@
 # Vitest upgrade for dev-tool advisories
 
 - **Status:** Fulfilled
+- **Slug:** vitest-advisory-upgrade
 
 
 ## Outcome
