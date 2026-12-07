@@ -260,6 +260,15 @@
   }
 }
 
+/* Today's "Stock by lot": a "Used next" column and six value columns (about 57rem at the default text
+   size). The section is the container named stocklots. In rem, no screen gate, so a larger browser text
+   size keeps the cards until the section has grown to fit. */
+@custom-variant stock-table {
+  @container stocklots (min-width: 57rem) {
+    @slot;
+  }
+}
+
 /* The before-and-after tables. A table answers only to the card that holds it: Production's, Sales', and
    Receiving's saved-result cards and the "Batch reversed" and "Receipt corrected" panels are the container
    named result, so a list section's container never reaches one. The /invoices saved result is not one, so
