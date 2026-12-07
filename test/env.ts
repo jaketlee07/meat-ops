@@ -241,8 +241,8 @@ export function ownStackRefusal(
     return "Whatever this folder's supabase/.env names, this run's DB_URL has a space or a stray % that Postgres reads differently, so the run cannot confirm which stack it reaches. Refusing to run.";
   }
   // A scheme other than postgresql: or postgres: (socket:, say) is read by pg as a Unix socket or a
-  // default port, not the host and port read here.
-  if (!["postgresql:", "postgres:"].includes(new URL(env.dbUrl).protocol.toLowerCase())) {
+  // default port, not the host and port read here. URL gives the scheme in lower case.
+  if (!["postgresql:", "postgres:"].includes(new URL(env.dbUrl).protocol)) {
     return "Whatever this folder's supabase/.env names, this run's DB_URL does not start with postgresql:// or postgres://, so Postgres may connect somewhere other than its host and port, and the run cannot confirm which stack it reaches. Refusing to run.";
   }
   // pg connects to a `port` query parameter over the URL's own port; the last one
