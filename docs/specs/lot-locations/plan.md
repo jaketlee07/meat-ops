@@ -1,7 +1,7 @@
 # Plan: lot-locations
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model, Write path, and Areas table in `docs/architecture/overview.md`, and the design [`design.md`](design.md). Base: `main` at `44597c5`, the merge of PR #72 (stock-by-batch). Analogous production work: `supabase/migrations/20261018053447_receipt_corrections.sql` (a ledger table with an identity order number, its one policy and grants, and a `SECURITY DEFINER` operation), `supabase/migrations/20261207044052_stock_lots.sql` (the view this change extends), `src/app/pricing/save-labor-rate.ts` with its action and `test/save-labor-rate.test.ts` (a write's decision apart from its action, tested with stand-ins), and `src/app/receiving/correct-dialog.tsx` (a native dialog that saves). Their tests: `test/batch-reversal.test.ts` (the `pg_locks` lock-order helper), `test/access.test.ts`, `test/stock-lots.test.ts`, `test/home-reads.test.ts`, and `test/e2e/stock-by-lot.spec.ts`. Named uncertainty: how the Move area and button split into client components is `implementation-discovered`.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -67,8 +67,8 @@ Owned by: T1, T2, T5
 
 - `locations`: `id uuid` primary key with a generated default, `name text not null`, `created_at timestamptz not null default now()`; a check that the name has no whitespace at either end and is 1 to 40 characters; a unique index on `lower(name)`. RLS on; the three policies and the grants `vendors` has. Traces to AC-0001, AC-0003 to AC-0005.
 - `lot_moves`: `id uuid` primary key; `lot_id` references `lots`, `finished_goods_id` references `finished_goods`, with `num_nonnulls(lot_id, finished_goods_id) = 1`; `from_location_id` and `to_location_id not null` reference `locations`, with a check that they differ; `moved_by uuid` with no foreign key; `moved_at timestamptz not null default now()`; `move_seq bigint generated always as identity`, unique. Indexes on `(lot_id, move_seq)` and `(finished_goods_id, move_seq)`. RLS on; one `operators_select` policy; select to `authenticated` and `service_role`; no privilege on the identity sequence for `anon`, `authenticated`, or `service_role`, as `receipt_corrections`. Traces to AC-0002, AC-0003, AC-0006, AC-0007.
-- `v_lot_locations`: one row per `(kind, stock_id)`, the move with the highest `move_seq`, joined to `locations` for the name. Traces to AC-0020, AC-0023.
-- `v_stock_lots`: dropped and created with `location_id` and `location` from a left join to `v_lot_locations` on kind and id in each branch, then revoked and granted as before. Traces to AC-0021, AC-0023.
+- `v_lot_locations`: one row per `(kind, stock_id)`, the move with the highest `move_seq`, joined to `locations` for the name, in one branch per kind so a filter on kind and id reaches that kind's index. Traces to AC-0020, AC-0023.
+- `v_stock_lots`: dropped and created with `location_id` and `location` from a left lateral lookup in `v_lot_locations` on kind and id in each branch, limited to one row so each read costs one index lookup per row and not the whole move history, then revoked and granted as before. Traces to AC-0021, AC-0023, AC-0045.
 - `v_location_stock`: `product_id`, `location_id`, `location`, and `sum(lbs_left) as lbs` from `v_stock_lots`, grouped by the first three. Traces to AC-0022, AC-0023.
 
 Owned by: T1, T2
@@ -84,7 +84,7 @@ Owned by: T3, T4
 ### Component / module decomposition
 
 - `src/app/move/move-lot.ts`: the decision, importing nothing from `next/*` or `src/app/_server/`, as `save-labor-rate.ts`: caller, then the location rule, then the write. `src/app/move/actions.ts`: the `"use server"` wrapper with `checkCaller`, `moveLot`, and `revalidatePath("/")`.
-- `src/app/move/`: a client Move area that holds the one dialog and the status line for the section, and a client Move button that opens the dialog for its line. The dialog follows `correct-dialog.tsx`: native `<dialog>` with `showModal()`, Cancel first, a pending guard, and a rejected action answered as no answer.
+- `src/app/move/`: a client Move area that holds the one dialog and the status line for the section, and a client Move button that opens the dialog for its line. The dialog follows `correct-dialog.tsx`: native `<dialog>` with `showModal()`, Cancel first, a guard while the move is on its way, and a rejected action answered as no answer. Unlike that per-row dialog, its guard is a flag set from send to result, not the transition's pending state: the one shared dialog serves every line, and the move's transition stays pending until Today's refresh lands, so a dialog opened for another line in that gap would show Saving and refuse Escape.
 - `src/app/home/stock-by-lot.tsx` takes `locations` and `locationStock` as props. With no location it renders exactly as it does on `main`. With locations it wraps its body in the Move area and adds the Location value, the totals line, the "Needs a location" list, and the buttons.
 - `src/app/page.tsx` adds `listLocations(supabase)` and `listLocationStock(supabase)` to its `Promise.all`.
 
@@ -93,7 +93,7 @@ Owned by: T4, T5
 ### Behavior & rules
 
 - Each line's Location value shows its name, or "No location yet". The totals line orders locations as `listLocations` does and puts "No location yet" last. Lbs through `formatWeight`.
-- The dialog lists every location but the lot's last recorded one, in `listLocations` order, or says no other location is set up. The area shows every refusal and success the action returns, and a failed request, through one status path (the field error of AC-0035 stays in the open dialog): it closes the dialog, writes the status line, and moves focus to it; Cancel and Escape return focus to the opener.
+- The dialog lists every location but the lot's last recorded one, in `listLocations` order, or says no other location is set up. The area shows every refusal and success the action returns, and a failed request, through one status path (the field error of AC-0035 stays in the open dialog): it closes the dialog, writes the status line, and moves focus to it; Cancel and Escape return focus to the opener while it is still in the page, else to that lot's other Move button in the section (Today's refresh after a move removes a moved lot's button from "Needs a location"), else to the section's heading.
 - Traces to AC-0029 to AC-0037 and AC-0046.
 
 Owned by: T5
@@ -139,15 +139,16 @@ Owned by: T5, T7
 ### T2: Stock by lot's view carries each lot's location, and the per-location lbs add up
 
 **Depends on:** T1
-**Touches:** `supabase/migrations/*_location_stock.sql`, `src/lib/database.types.ts`, `test/location-stock.test.ts`
+**Touches:** `supabase/migrations/*_location_stock.sql`, `src/lib/database.types.ts`, `test/location-stock.test.ts`, `test/lot-moves.test.ts`
 
 **Tests:**
 - A new Vitest file, `test/location-stock.test.ts` (TDD).
 - AC-0021: each row's two new columns compared with `v_lot_locations` by SQL; `test/stock-lots.test.ts` runs unchanged.
 - AC-0022: after each step the criterion lists, compare in SQL `sum(lbs)` per product with `v_stock_on_hand`, and the products with rows with those with lbs on hand.
 - AC-0023 for `v_stock_lots` and `v_location_stock`, and AC-0008 for `v_location_stock`, by the catalog and role reads T1 uses.
+- In `test/lot-moves.test.ts`, a guard for AC-0045's reads, not its proof: `EXPLAIN ANALYZE` row counts on `lot_moves` show that `v_stock_lots`, `v_location_stock`, and a one-lot lookup in `v_lot_locations` read only the moves of the lots they return, under newer moves of each kind's emptied lots. It fails when a view edit brings back a read of the whole history, which the one-off timed run would not catch.
 
-**Done when:** `test/location-stock.test.ts`, `test/stock-lots.test.ts`, and `test/access.test.ts` pass, and `npm run typecheck` passes.
+**Done when:** `test/location-stock.test.ts`, `test/lot-moves.test.ts`, `test/stock-lots.test.ts`, and `test/access.test.ts` pass, and `npm run typecheck` passes.
 
 ### T3: The reads return every location and every per-location sum, or throw
 
@@ -205,7 +206,7 @@ Owned by: T5, T7
 **Tests:**
 - AC-0042: the full suite as `AGENTS.md` gives for the folder's stack.
 - AC-0043, AC-0044: the diff from the branch point, tracked and untracked, read against each list.
-- AC-0045: 5 runs of a timing script outside the tracked tree, recorded with its command.
+- AC-0045: 5 runs of a timing script outside the tracked tree, recorded with its command. T2's row-count guard keeps the reads from slipping back after this run.
 
 **Done when:** the ledger records each result.
 

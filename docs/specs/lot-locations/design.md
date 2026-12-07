@@ -106,7 +106,7 @@ Probe of 2026-12-07 on stack B, whose tree equals `44597c5`: a throwaway Vitest 
 
 ## 5. Data/State Migration
 
-The two tables start empty, so every lot shows no location until it is moved, and Today shows nothing new until the first location is loaded. No existing row changes. Rollback is a later migration that restores `v_stock_lots` without the two columns and drops the two views, the operation, and the two tables, once the app stops reading them; it loses the recorded moves.
+The two tables start empty, so every lot shows no location until it is moved, and Today shows nothing new until the first location is loaded. No existing row changes. The previous app build keeps working on the migrated schema: it reads `v_stock_lots` by named columns, the two new columns come last, and it never reads the new tables or views. So the first rollback of a bad build is redeploying the previous build, with both migrations left in place. Only as a last resort, a later migration restores `v_stock_lots` without the two columns and drops the two views, the operation, and the two tables, once the app stops reading them; it loses every recorded move.
 
 ## 6. Deployment/Operational Change
 
