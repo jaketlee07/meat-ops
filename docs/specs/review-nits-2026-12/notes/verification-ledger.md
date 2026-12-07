@@ -231,3 +231,14 @@ All runs 2026-12-07. Each fault was alone in the working tree and undone before 
 - `docs/specs/stock-reports/spec.md`: the `Status` line is the Durable Outputs text, word for word.
 - `docs/product/intents/customer-invoices.md`: the invoice title line says the page's title is now "Invoice - Meat Ops", from this spec, and that a title naming the invoice stays open.
 - Checks: no em dash in any added line; `lint-spec-status.py --all` clean (34 specs); `lint-graph-pointers.py --root . --base-ref origin/main` 0 violations.
+
+### T10, first full run, stopped (2026-12-07)
+
+- On the branch at 58fb546 (base 13fc454): AC-0031's list read against `git diff --name-only origin/main...HEAD`: no listed file changed. AC-0032's read of each changed existing test (`correct.spec.ts`, `reverse.spec.ts`, `home.spec.ts`, `hosting.spec.ts`, `look-polish-tables.spec.ts`, `reports.spec.ts`, `ask-actions.test.ts`, `network.test.ts`, `own-stack.test.ts`): each change is one AC-0001, AC-0013, AC-0019, AC-0021, AC-0022, or AC-0023 names, the `own-stack.test.ts` moves AC-0032 names, or an added test or helper.
+- Slot fix use 3 before the run: 0 dead `pg_class` rows after, slot lag 3. Nudge prep: the reminder showed on attempt 1, so the browser suite's own build ran.
+- Vitest: 71 files, 1,329 tests passed. Browser suite: 1,366 passed before the run was stopped by PID (SIGINT to the Playwright runner, which stopped its app and fake model), because main moved to 23d45f0 and two of this branch's code files changed there; the one failure, `trace.spec.ts:70` (176 ms), came after the stop. This run is not AC-0030's evidence.
+
+### Rebase onto main 23d45f0 (2026-12-07)
+
+- PRs #81 (docs) and #82 (`trace-lot-location`) merged. Main and this branch both changed `src/app/facts.tsx`, `test/global-setup.ts`, and `docs/architecture/overview.md`. The two code files merged with no conflict: main adds `CARD_COLS_SEVEN` and a location-read restore; this branch widens the value type. `overview.md` conflicted on the T9 commit: main's rows were kept and the six T9 edits applied again, each matching once.
+- #82 adds no migration, so stack A was not reset. Guarded `npm run gen:types`: `src/lib/database.types.ts` unchanged. `npm run typecheck` passed.
