@@ -113,8 +113,11 @@ test.describe("the list", () => {
       ...FORM_AND_SEARCH,
       "button Void",
       "button Correct",
+      "button Adjust",
       "button Correct",
+      "button Adjust",
       "button Correct",
+      "button Adjust",
     ]);
   });
 
@@ -153,7 +156,7 @@ test.describe("the list", () => {
     await expect(other.getByText(/^Received as /)).toHaveCount(0);
     await expect(other.getByText(/^Corrected: /)).toHaveCount(0);
 
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Correct", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Correct", "button Adjust", "button Correct", "button Adjust"]);
   });
 });
 
@@ -253,7 +256,7 @@ test.describe("correcting", () => {
     expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept)).toBe(true);
     expect(await correctionCount()).toBe(1);
 
-    expect((await checkPageState(page)).slice(-2)).toEqual(["button Correct", "button Correct"]);
+    expect((await checkPageState(page)).slice(-4)).toEqual(["button Correct", "button Adjust", "button Correct", "button Adjust"]);
   });
 
   test("AC-0118: a reversed batch is marked Reversed in Batches restated", async ({ page }) => {
@@ -281,7 +284,7 @@ test.describe("correcting", () => {
     await expect(beforeAfter(panel, /^Remaining/)).toHaveText(["1,000 lbs", "1,100 lbs"]);
     await expect(panel.getByText("No batch cost changed.", { exact: true })).toBeVisible();
     await expect(panel.getByRole("heading", { name: "Batches restated" })).toHaveCount(0);
-    expect((await checkPageState(page)).slice(-2)).toEqual(["button Correct", "button Correct"]);
+    expect((await checkPageState(page)).slice(-4)).toEqual(["button Correct", "button Adjust", "button Correct", "button Adjust"]);
 
     // A receipt that no batch used.
     const lone = await seedReceipt(500, 1.7, "2026-10-09");
@@ -555,7 +558,7 @@ test.describe("a correction the database refuses", () => {
     await expect(message).toBeFocused();
     await expect(correctDialog(page, lotNumber)).toBeHidden();
     expect(await correctionCount()).toBe(0);
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust"]);
   });
 
   test("AC-0117, AC-0177: a refusal the page does not name, here the statement timeout of a held lock, closes the confirmation and says so", async ({
@@ -653,7 +656,7 @@ test.describe("a correction that ends in the list", () => {
     await expect(correctDialog(page, lotNumber)).toBeHidden();
     await expect(correctButton(item)).toBeVisible();
     expect(await correctionCount()).toBe(0);
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust"]);
   });
 
   test("AC-0111, AC-0170 to AC-0172, AC-0180, AC-0181: a read that fails after the write still shows the heading and the lot number", async ({

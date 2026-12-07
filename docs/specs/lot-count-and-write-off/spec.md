@@ -1,6 +1,6 @@
 # Spec: lot-count-and-write-off
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Non-goals, and De-risk limits in the intent [`docs/product/intents/lot-count-and-write-off.md`](../../product/intents/lot-count-and-write-off.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §5 ("Adjust a lot", "Void a receipt", and "Correct a receipt") and §11; the `src/app/` row and the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)
@@ -186,9 +186,9 @@ The worked example: raw product RAW-TOM, which makes 502, has two untouched lots
 **While a save waits**
 
 - [ ] **AC-0053.** While a save waits, Cancel and "Save adjustment" carry `aria-disabled="true"` and no `disabled` attribute.
-- [ ] **AC-0054.** While a save waits, a press of Cancel and the first two presses of Escape leave the dialog open.
+- [ ] **AC-0054.** While a save waits, a press of Cancel and the first press of Escape leave the dialog open. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
 - [ ] **AC-0055.** While a save waits, a second press of "Save adjustment" sends no second request.
-- [ ] **AC-0056.** When the browser closes the dialog while a save waits (a third Escape) and the save then returns the range refusal, the dialog opens again with the typed lbs, reason, and note, and AC-0040's message under the lbs field.
+- [ ] **AC-0056.** When the browser closes the dialog while a save waits (a second Escape in a row) and the save then returns the range refusal, the dialog opens again with the typed lbs, reason, and note, and AC-0040's message under the lbs field. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
 
 **Whole page and suite**
 

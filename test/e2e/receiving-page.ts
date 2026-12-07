@@ -325,3 +325,77 @@ export async function deviceDate(page: Page, offsetDays = 0): Promise<string> {
     return date.toLocaleDateString("en-CA");
   }, offsetDays);
 }
+
+// ---- Adjust (lot-count-and-write-off AC-0001 to AC-0064) ----
+
+export const ADJUST_SIGNED_OUT = "You're signed out. Sign in again to adjust this lot.";
+export const NOT_ADJUSTED = "The lot wasn't adjusted.";
+// AC-0044: the write call got no answer, so the adjustment may have happened.
+export const ADJUSTMENT_UNKNOWN = "The lot may not have been adjusted. Reload this page to see whether it was.";
+export const ADJUST_WARNING = "After this, the receipt can be corrected but not voided.";
+
+// The Adjust button of a receipt. Its name carries the lot number, so each is distinct.
+export function adjustButton(item: Locator): Locator {
+  return item.getByRole("button", { name: /^Adjust lot / });
+}
+
+export function adjustDialog(page: Page, lotNumber: string): Locator {
+  return page.getByRole("dialog", { name: `Adjust lot ${lotNumber}` });
+}
+
+// The message a closing refusal leaves in a list item: the alert region inside the Adjust component's
+// root, the parent of the Adjust button, found by where it is and never by its words.
+export function adjustMessage(item: Locator): Locator {
+  return adjustButton(item).locator("..").getByRole("alert");
+}
+
+// The "Lot adjusted" panel of one list item.
+export function adjustPanel(item: Locator): Locator {
+  return item.getByRole("status", { name: /^Adjustment of lot / });
+}
+
+export interface AdjustmentValues {
+  lbs?: string;
+  // A radio button's name: Count, Waste, Spoilage, or Other.
+  reason?: string;
+  note?: string;
+}
+
+// Opens the dialog and types the values; an omitted one stays as the dialog
+// opened with it. It does not press Save adjustment.
+export async function openAdjustment(
+  page: Page,
+  item: Locator,
+  lotNumber: string,
+  values: AdjustmentValues,
+): Promise<Locator> {
+  await adjustButton(item).click();
+  const dialog = adjustDialog(page, lotNumber);
+  if (values.lbs !== undefined) await dialog.getByLabel("Lbs left now").fill(values.lbs);
+  if (values.reason !== undefined) await dialog.getByRole("radio", { name: values.reason, exact: true }).check();
+  if (values.note !== undefined) await dialog.getByLabel("Note (optional)").fill(values.note);
+  return dialog;
+}
+
+export async function adjustThrough(
+  page: Page,
+  item: Locator,
+  lotNumber: string,
+  values: AdjustmentValues,
+): Promise<Locator> {
+  const dialog = await openAdjustment(page, item, lotNumber, { lbs: "40", reason: "Waste", ...values });
+  await dialog.getByRole("button", { name: "Save adjustment" }).click();
+  return dialog;
+}
+
+export async function adjustmentCount(): Promise<number> {
+  const [row] = await query<{ n: number }>("select count(*)::int as n from lot_adjustments");
+  return row?.n ?? -1;
+}
+
+// Every adjustment row, oldest first, as the ledger holds it.
+export async function adjustmentRows() {
+  return query<{ lot_id: string; old_lbs: string; new_lbs: string; reason: string; note: string | null }>(
+    "select lot_id, old_remaining_lbs::text as old_lbs, new_remaining_lbs::text as new_lbs, reason, note from lot_adjustments order by stock_seq",
+  );
+}

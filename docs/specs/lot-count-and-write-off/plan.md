@@ -1,7 +1,7 @@
 # Plan: lot-count-and-write-off
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the `src/app/` row and the Access model in `docs/architecture/overview.md`. Analogous production work: Receiving's Correct action, made of `src/app/receiving/correct-dialog.tsx` (the dialog and the "Receipt corrected" panel), `src/app/receiving/correct-receipt.ts` (the decision, with its calls passed in), `correctReceipt` in `src/app/receiving/actions.ts` (the server action), `src/lib/correction-input.ts` (the field rules), and the correction texts in `src/lib/failures.ts`; and `Status` in `src/app/receiving/recent-receipts.tsx`, which places Void and Correct. Their tests: `test/correction-rules.test.ts`, `test/save-correction.test.ts`, `test/e2e/correct.spec.ts`, `test/e2e/receiving-page.ts`, and the Recent receipts checks in `test/e2e/look-polish-tables.spec.ts` and `test/e2e/look-pages.spec.ts`. The draft-review checkbox in `src/app/invoices/draft-review.tsx` is the precedent for sizing a native input to the control size. Named uncertainty: the Reason group is the first radio group in `src/app`, so how axe and `checkPageState` score it is found in T3.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -128,7 +128,7 @@ Owned by: T1, T3
 - AC-0049 revokes `select` on `lot_adjustments` from `authenticated` after the page loads and grants it back after the check (the Design gives why only the reads after the write fail).
 - AC-0064: manual QA on the folder's stack, after the folder check. Revoke `select` on `lots` and on `lot_adjustments` from `authenticated`, then run only T1's `test/adjustment-rules.test.ts` with Vitest. Vitest runs the global setup first, and that suite reads no table and grants nothing, so only the heal can grant either read back. Then read `has_table_privilege('authenticated', ...)` for both as true. Then read the heal block's diff: each grant runs only when its `has_table_privilege` check is false. Record both in the verification ledger.
 - AC-0050, AC-0051, AC-0052: the request is captured and replayed as `correct.spec.ts`'s replay test does; AC-0052 edits the captured body before an operator replay.
-- AC-0056 holds the stock lock as `correct.spec.ts`'s held-lock tests do, presses Escape three times, then releases the lock.
+- AC-0056 holds the stock lock as `correct.spec.ts`'s held-lock tests do, presses Escape twice in a row with no read between (a Playwright read counts as a tap, so it would let the page hold the second Escape), then releases the lock. AC-0054 presses Escape once and reads the dialog after it.
 - AC-0039: the allowed edit to `list-search.spec.ts` adds Adjust's control record, so that test proves a found receipt shows Adjust.
 - The allowed edits in the four suites the spec's Ask first rule lists, and no other change to them.
 
@@ -192,3 +192,4 @@ Owned by: T1, T3
 
 - 2026-12-07: spec approved by the coordinating session (meat-ops-69) on the owner's delegation
 - 2026-12-07: plan approved by the coordinating session (meat-ops-69) on the owner's delegation
+- 2026-12-07: amendment to AC-0054 and AC-0056 (while a save waits, the dialog stays open after the first Escape only) approved by the coordinating session (meat-ops-69) on the owner's delegation; its review round 1 was Clean

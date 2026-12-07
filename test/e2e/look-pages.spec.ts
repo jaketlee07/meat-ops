@@ -698,12 +698,16 @@ test.describe("the Receiving layout", () => {
           ...FORM_AND_SEARCH,
           "button Void",
           "button Correct",
+          "button Adjust",
           "button Void",
           "button Correct",
+          "button Adjust",
           "button Void",
           "button Correct",
+          "button Adjust",
           "button Void",
           "button Correct",
+          "button Adjust",
         ]);
         await checkDesktopWalk(page);
       }

@@ -331,6 +331,30 @@ export function correctionFailureMessage(error: unknown, stage: FailureStage): s
   return refusalMessage(NOT_CORRECTED, error, code);
 }
 
+// Adjustments (lot-count-and-write-off AC-0040, AC-0042 to AC-0045).
+export const NOT_ADJUSTED = "The lot wasn't adjusted.";
+// AC-0044: the write call got no answer from the engine, so the adjustment may have happened.
+export const ADJUSTMENT_UNKNOWN = "The lot may not have been adjusted. Reload this page to see whether it was.";
+// AC-0043: the session ended after the list loaded.
+export const ADJUSTMENT_SIGNED_OUT = "You're signed out. Sign in again to adjust this lot.";
+const LBS_LEFT_RANGE = /^invalid new remaining lbs -?\d+(?:\.\d+)?, must be from 0 to (\d+(?:\.\d+)?)$/;
+const LOT_VOID = /^lot \S+ is already void$/;
+
+// The range refusal, as the message under the lbs field (AC-0040). Null for any other error.
+export function adjustmentFieldError(error: unknown): string | null {
+  if (codeOf(error) === "42501") return null;
+  const range = LBS_LEFT_RANGE.exec(engineText(error));
+  return range ? `Lbs left must be from 0 to ${formatWeight(Number(range[1]))} for this lot.` : null;
+}
+
+export function adjustmentFailureMessage(error: unknown, stage: FailureStage): string {
+  if (stage === "before-write") return `${NOT_ADJUSTED} ${TRY_AGAIN}`;
+  const code = codeOf(error);
+  if (code === "") return ADJUSTMENT_UNKNOWN;
+  if (code !== "42501" && LOT_VOID.test(engineText(error))) return `${NOT_ADJUSTED} This receipt is void. ${RELOAD_STOCK}`;
+  return refusalMessage(NOT_ADJUSTED, error, code);
+}
+
 export function reversalFailureMessage(error: unknown, stage: FailureStage): string {
   if (stage === "before-write") return `${NOT_REVERSED} ${TRY_AGAIN}`;
   const code = codeOf(error);
@@ -338,11 +362,12 @@ export function reversalFailureMessage(error: unknown, stage: FailureStage): str
   return refusalMessage(NOT_REVERSED, error, code);
 }
 
-// Every server action whose failures are logged: the receiving actions, the correction and reversal actions, saveBatch, the sale actions, the three pricing change actions, saveLaborRate, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
+// Every server action whose failures are logged: the receiving actions, the correction, adjustment, and reversal actions, saveBatch, the sale actions, the three pricing change actions, saveLaborRate, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
 export type LoggedAction =
   | "saveReceipt"
   | "voidReceipt"
   | "correctReceipt"
+  | "adjustLot"
   | "reverseBatch"
   | "saveBatch"
   | "saveSale"

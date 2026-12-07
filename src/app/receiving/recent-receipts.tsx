@@ -4,7 +4,8 @@ import type { RecentReceipt, RecentReceipts as Receipts } from "../../lib/receiv
 import { Facts } from "../facts";
 import { ListEnd, SearchForm } from "../list-search";
 import { REASON_LINE, StatusTag } from "../status-tag";
-import { correctReceipt, voidReceipt } from "./actions";
+import { adjustLot, correctReceipt, voidReceipt } from "./actions";
+import { AdjustDialog } from "./adjust-dialog";
 import { CorrectDialog } from "./correct-dialog";
 import { VoidDialog } from "./void-dialog";
 
@@ -22,7 +23,7 @@ const COLLAPSED = "-mt-2 wide:mt-0";
 // lot number ("L-20261031-" and six hex digits, up to about 141 px at 14 px text) on one line; the figure
 // columns hold a six-digit weight with three decimals (about 86 px) or a cost of $10 or more (about 81 px),
 // and a figure's unit may drop under its number; the actions column holds "In use" and Correct side by
-// side (about 155 px). The vendor takes what is left and may wrap.
+// side (about 155 px), with Adjust on a line of its own under them. The vendor takes what is left and may wrap.
 const TABLE_COLUMNS =
   "receipt-table:grid-cols-[9rem_minmax(0,1fr)_5.4rem_5.15rem_5.4rem_9.8rem] receipt-table:gap-x-1.5 receipt-table:px-4";
 // The facts list spans the five columns before the actions and places each value by hand: the date over
@@ -44,13 +45,18 @@ const FIGURE_CELLS = [
 const COLUMN_NAMES = ["Received", "Vendor", "Weight", "Cost per lb", "Remaining"];
 // The status and buttons sit in the last column, on the receipt's first line.
 const ACTIONS = "receipt-table:col-start-6 receipt-table:row-start-1 receipt-table:justify-end";
-// Void and Correct are two quiet outlined buttons side by side, a 6 px gap apart with their tops level.
+// Void and Correct are two quiet outlined buttons side by side, a 6 px gap apart with their tops level, and
+// Adjust, the same button, wraps under Correct with its right edge level.
 // The buttons live in the dialog components, so their look is set here, from the row that holds them:
 // ink on the surface with the field border, 44 px tall (the global button rule), and px-3.
 const QUIET_BUTTONS =
   "[&>div>button]:border-field-border [&>div>button]:px-3 [&>div>button]:text-sm [&>div>button]:text-ink";
 // While a refusal or the "Receipt corrected" panel has text, the status area takes a row of its
 // own across the receipt, below the figures; its place in the page does not change.
+// Adjust puts a second line of buttons under Void and Correct, so a receipt that is not void keeps its
+// facts on the first line instead of centering them on both: the facts (two 20 px lines) sit at the row's
+// top, 2 px down, where centering them on one 44 px line of buttons put them before Adjust.
+const FIRST_LINE = "receipt-table:[&>dl]:self-start receipt-table:[&>dl]:mt-0.5";
 const MESSAGE_ROW =
   "receipt-table:status-has-message:col-span-full receipt-table:status-has-message:col-start-1 receipt-table:status-has-message:row-start-auto receipt-table:status-has-message:justify-start receipt-table:status-has-message:pb-2";
 
@@ -58,8 +64,8 @@ const MESSAGE_ROW =
 // with no sideways scroll; where the section is a table it is a row of it. The status is the database's: a Void button where
 // void_receipt would accept the lot, the reason where it is void, "In use"
 // for every other receipt. Every receipt that is not void also has a Correct
-// button. Both controls keep their place in the row, so a re-render of the list
-// keeps the state of each.
+// and an Adjust button. Each control keeps its place in the row, so a re-render
+// of the list keeps the state of each.
 function Status({ receipt }: { receipt: RecentReceipt }) {
   if (receipt.status === "void") {
     // The "Voided" tag sits in the actions column; the reason is its own quiet line, across the row below the figures.
@@ -73,7 +79,7 @@ function Status({ receipt }: { receipt: RecentReceipt }) {
     );
   }
   return (
-    <div className={`flex flex-wrap items-start gap-1.5 ${QUIET_BUTTONS} ${ACTIONS} ${MESSAGE_ROW}`}>
+    <div className={`flex flex-wrap items-start gap-1.5 receipt-table:self-start ${QUIET_BUTTONS} ${ACTIONS} ${MESSAGE_ROW}`}>
       {receipt.status === "in-use" ? (
         <p className="flex min-h-control items-center">
           <StatusTag tone="nocost">In use</StatusTag>
@@ -94,6 +100,11 @@ function Status({ receipt }: { receipt: RecentReceipt }) {
         costText={receipt.costText}
         weightText={receipt.weightText}
         correctAction={correctReceipt.bind(null, receipt.id)}
+      />
+      <AdjustDialog
+        lotNumber={receipt.lotNumber}
+        remaining={formatWeight(receipt.remainingLbs)}
+        adjustAction={adjustLot.bind(null, receipt.id)}
       />
     </div>
   );
@@ -148,7 +159,7 @@ export function RecentReceipts({
               <li
                 key={receipt.id}
                 tabIndex={-1}
-                className={`flex flex-col gap-2.5 rounded-card border border-card-border bg-surface px-3.5 py-3 receipt-table:grid receipt-table:items-center receipt-table:gap-y-0 receipt-table:rounded-none receipt-table:border-0 receipt-table:border-t receipt-table:py-1.5 receipt-table:-outline-offset-2 ${TABLE_COLUMNS} ${FIGURE_CELLS}`}
+                className={`flex flex-col gap-2.5 rounded-card border border-card-border bg-surface px-3.5 py-3 receipt-table:grid receipt-table:items-center receipt-table:gap-y-0 receipt-table:rounded-none receipt-table:border-0 receipt-table:border-t receipt-table:py-1.5 receipt-table:-outline-offset-2 ${TABLE_COLUMNS} ${FIGURE_CELLS}${receipt.status === "void" ? "" : ` ${FIRST_LINE}`}`}
               >
                 <Facts
                   look="cells"
