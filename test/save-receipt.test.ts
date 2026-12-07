@@ -246,7 +246,10 @@ it("lot-location-at-entry AC-0021: a posted location part that is not text is re
   expect(write).not.toHaveBeenCalled();
 });
 
-it("lot-location-at-entry: no location is read from a blank field, a missing one, or a post that is not form data", () => {
+it("lot-location-at-entry: a posted text value is read as it was sent, and none from a blank field, a missing one, or a post that is not form data", () => {
+  const chosen = new FormData();
+  chosen.set("location", COOLER_A.id);
+  expect(readLocation(chosen)).toBe(COOLER_A.id);
   const blank = new FormData();
   blank.set("location", "");
   expect(readLocation(blank)).toBeNull();

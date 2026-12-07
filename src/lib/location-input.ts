@@ -12,8 +12,8 @@ const NOT_TEXT = "(not text)";
 
 // The posted location value, or null when the field was left on "No location
 // yet" or not sent. A caller can send anything: a post that is not form data
-// reads as null, so the save settles the caller first and refuses it as it did
-// before this field, and a part that is not text is a value that names no location.
+// reads as null, so reading the location never throws before the save's own
+// checks, and a part that is not text is a value that names no location.
 export function readLocation(formData: FormData): string | null {
   if (!(formData instanceof FormData)) return null;
   const value = formData.get(LOCATION_FIELD);

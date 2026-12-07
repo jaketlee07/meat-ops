@@ -76,7 +76,8 @@ interface Measured {
 
 // The element against its own box (how many line boxes its text takes, how far it overflows, whether its text lies
 // inside it) and against each ancestor up to the page's main area or the dialog (`outside` lists those its box runs
-// past, so none can cut it off; a `display: contents` ancestor has no box and is skipped).
+// past, so none can cut it off; a `display: contents` ancestor has no box and is skipped), then against the viewport,
+// since a modal dialog sits in the top layer, where running past the edge cuts it off without a sideways scroll.
 async function measure(element: Locator): Promise<Measured> {
   return element.evaluate((node) => {
     const box = node.getBoundingClientRect();
@@ -88,6 +89,7 @@ async function measure(element: Locator): Promise<Measured> {
       }
       if (up.matches("main, dialog, [role='dialog']")) break;
     }
+    if (box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5) outside.push("viewport");
     const range = document.createRange();
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
@@ -160,8 +162,8 @@ test.describe("Receiving", () => {
   }) => {
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await receiving.openForm(page);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("location");
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveId("location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     expect(await checkPageState(page)).toEqual(withSelect(receiving.FORM_CONTROLS, "select #location", "button Save"));
@@ -311,8 +313,8 @@ test.describe("Production", () => {
   }) => {
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await production.openForm(page);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("location");
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveId("location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     expect(await checkPageState(page)).toEqual(withSelect(production.FORM_CONTROLS, "select #location", "button Save"));
@@ -464,8 +466,8 @@ test.describe("invoice review", () => {
     const id = await threeLineDraft();
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await invoices.openReview(page, id);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
-    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("draft-location");
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL, { exact: true })).toHaveId("draft-location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     const stops = withSelect(invoices.reviewControls(3), "select #draft-location", "button Save receipts");
