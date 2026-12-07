@@ -31,8 +31,8 @@ The business owner wants to bill each customer for what they took, on clear paym
 - **Affected journey or surface:** Sales, from a saved sale onward, and the invoice itself, which a customer sees.
 - **User outcome and first-success behavior:** the business owner gets the invoice for a sale with a customer and sends it. First success is the first invoice a customer receives with no change made outside Meat Ops.
 - **Product mechanism or proof:** the sale's own record (sale number, sale date, customer, product, lbs, and price per lb) with its total from the database. The payment terms set the due date.
-- **Evidence for user-visible claims:** the sale figures exist today in `sales`, `sale_items`, and `v_sale_summary` (observed). Payment terms and a due date have no source yet (unknown).
-- **Constraints, prohibited claims, and material unknowns:** an invoice shows no cost per lb or margin, though `sale_items` and `v_sale_traceability` carry cost beside the price. Every amount shows through `src/lib/format.ts`. The terms, the customer details beyond the name, and what a void does to an invoice are open (see Unresolved questions).
+- **Evidence for user-visible claims:** the sale figures exist today in `sales`, `sale_items`, and `v_sale_summary` (observed). Since PR #71, payment terms live on each customer and `v_sale_invoice` gives the due date (observed).
+- **Constraints, prohibited claims, and material unknowns:** an invoice shows no cost per lb or margin, though `sale_items` and `v_sale_traceability` carry cost beside the price. Every amount shows through `src/lib/format.ts`. The terms, the customer details beyond the name, and what a void does to an invoice are settled for the invoice read of one sale (see Decomposition decisions) and open for saved invoices (see Unresolved questions).
 
 ## Boundary
 
@@ -48,10 +48,10 @@ The business owner wants to bill each customer for what they took, on clear paym
 
 ## Unresolved questions
 
-- Are payment terms a fixed list (such as Net 15 and Net 30), set per customer, or set per invoice?
-- What customer details does an invoice show besides the name? A customer today holds only a name and notes, with no address or email.
-- Can one invoice cover several sales?
-- What happens to an invoice when its sale is voided?
+- Payment terms: settled for the read of one sale as whole days on each customer (owner decision 1 under Decomposition decisions). Open for saved invoices: may an invoice carry terms other than its customer's?
+- Customer details: settled for the read as the name only (owner decision 6). Open for saved invoices: does a real customer's bill need an address or email, which a customer does not hold today?
+- Open for saved invoices: can one invoice cover several sales?
+- Voids: settled for the read, where a voided sale's invoice still opens, marked Void (owner decision 4). Open for saved invoices: what happens to a sent invoice when its sale is voided?
 - no-allocating-path
 
 ## Projection
@@ -94,14 +94,29 @@ validation_hook:
 
 ## Decomposition
 
-- **`sale-invoice` (spec, now):** for a sale with a customer, the owner opens a printable invoice that shows the sale number, sale date, customer, product, lbs, price per lb, total, the customer's payment terms, and the due date. The browser's Print or Save as PDF makes the file. It runs on made-up data for the demo, where the three de-risk facts are asked.
-- **Saved invoices (cut after the demo verdict, not yet a spec):** an invoice, once made, keeps its own number, terms, and due date, and one invoice can cover several sales of one customer. It is cut before the first real invoice reaches a real customer, or sooner if the demo shows customers want one bill for several sales.
+- **`sale-invoice` (spec, shipped in PR #71, merged 2026-12-07):** for a sale with a customer, the owner opens a printable invoice that shows the sale number, sale date, customer, product, lbs, price per lb, total, the customer's payment terms, and the due date. The browser's Print or Save as PDF makes the file. It runs on made-up data for the demo, where the three de-risk facts are asked.
+- **Saved invoices (cut after the demo verdict, not yet a spec):** an invoice, once made, keeps its own number, terms, and due date, and one invoice can cover several sales of one customer. It is cut before the first real invoice reaches a real customer, or sooner if the demo shows customers want one bill for several sales. Until then an invoice is a read of its sale, so renaming a customer or changing their terms changes what an older sale's invoice shows; saved invoices remove that. Before the first real invoice goes out, this work also settles four print checks from the `sale-invoice` build:
+  - A printed or saved invoice shows no app title or app address. Chrome's "Headers and footers" option stamps both in the margins, which a page-text check cannot see, so prove it with a print preview or a PDF check (implementation security review, round 1).
+  - The invoice page has a title that names the invoice, since Chrome offers the page title, now "Meat Ops" on every page, as the saved PDF's file name (implementation frontend review, round 1).
+  - The printed card fills the page width; on Letter it keeps its screen width, about half the page (the delegated print check, 2026-12-06).
+  - The page's light gray stays out of the printout when Chrome's "Background graphics" is on; it is off by default (the same check).
 
 ### Decomposition decisions
 
 - The cut follows the shape the owner agreed on 2026-12-06 in an `architect-design` concept (kept in chat, no file). First comes an invoice read from one sale: a database view, terms on the customer, and a printable page. Saved invoices come second. The view of one sale is cheap to change after the demo, and saved invoices lock in what was sent, which real use needs.
 - Only `sale-invoice` is cut now. Saved invoices depend on the de-risk verdict and on what the demo shows, so cutting them now would settle numbering, grouping, and voids before anyone has tested them.
 - The cut comes before the de-risk verdict, by the owner's choice (see De-risk). If the kill line trips at the demo, `sale-invoice` is reframed or dropped, and saved invoices are not cut.
+- The owner's choices for `sale-invoice`, made by jaketlee07 in chat on 2026-12-06, each over the option named. Saved invoices start from them:
+  1. Payment terms are whole days on each customer, 0 meaning due on receipt, set by the seed for the demo. Over a picker on Sales, which adds an app write to `customers`, and over a fixed list of terms, which needs a migration for each new term.
+  2. The business's name, address, and phone live in one database record, made up in the seed and real only on the hosted record, entered outside git. Over values in `.env`, which every machine and the tests would each set, and over leaving them off the demo.
+  3. Operators and `service_role` may insert and update that record through the Data API and never delete it, as with customers. Over allowing only direct database work.
+  4. Only a sale with a customer offers an invoice, and a voided sale's invoice still opens, marked Void. Over offering no invoice for a voided sale, and over an invoice for every sale billed to "Cash sale". No reason was given beyond the choice.
+  5. The demo runs on stack A on this Mac with the seed. Over the hosted app now, which needs approval under `AGENTS.md` hard rule 7.
+  6. "Bill to" shows the customer's name only; customer notes are internal and never shown. Over name and notes.
+  7. An address with no invoice shows a plain message with a link back to Sales, inside the app shell. Over the framework's not-found page, which shows outside the app's look.
+  8. With no business details set, the page shows a notice and no invoice or print button, so an invoice never goes out without a seller. Over an invoice with no seller.
+  9. A stored price per lb with more than 2 decimal places shows rounded to the cent, as Sales shows it, while the total stays exact. Over showing every stored place.
+- An invoice is a read of one sale, not a saved record, because the demo sends no real invoice, so nothing has to stay fixed once printed. Saved invoices first would have cost two tables, a write function, and a void rule before the demo. The accepted cost is the one under Saved invoices above.
 
 ### Delivery contract: `sale-invoice`
 
@@ -116,11 +131,11 @@ validation_hook:
 - **Dependencies:** none outside this repository. It reads the sales and customers that exist today.
 - **Design context:** the `architect-design` concept agreed on 2026-12-06, kept in chat only. The alternative it set aside for now is saved invoices first, which costs two tables, a write function, and a void rule before the demo.
 - **Delivery questions:**
-  - Are terms a number of days (Net N), or a pick from a fixed list?
-  - How are a customer's terms set: by seed data for the demo, or by a small edit on a customer? No page edits customers today.
-  - Where do the business's own name and address on the invoice come from? Real details cannot sit in a tracked file (AGENTS.md hard rule 8).
-  - What does the invoice of a voided sale show, and what does a sale with no customer offer?
-  - Where does the demo run: the app on this Mac with seed data, or the hosted app? A migration on the hosted project needs the owner's approval (AGENTS.md hard rule 7).
+  - Are terms a number of days (Net N), or a pick from a fixed list? Settled by owner decision 1.
+  - How are a customer's terms set: by seed data for the demo, or by a small edit on a customer? No page edits customers today. Settled by owner decision 1.
+  - Where do the business's own name and address on the invoice come from? Real details cannot sit in a tracked file (AGENTS.md hard rule 8). Settled by owner decisions 2 and 3.
+  - What does the invoice of a voided sale show, and what does a sale with no customer offer? Settled by owner decision 4.
+  - Where does the demo run: the app on this Mac with seed data, or the hosted app? A migration on the hosted project needs the owner's approval (AGENTS.md hard rule 7). Settled by owner decision 5.
 - **Provenance:** intent `customer-invoices`, from owner notes pasted in chat (revision 2026-12-06, authority transferred to the repository).
 
 ## Source
