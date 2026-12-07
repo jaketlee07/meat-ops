@@ -1,10 +1,12 @@
 import { formatCostPerLb, formatDate, formatMoney, formatWeight } from "../../lib/format";
-import type { StockLot } from "../../lib/home";
+import type { Location, LocationStock, StockLot } from "../../lib/home";
+import { MoveArea, MoveButton, type MoveTarget } from "../move/move-area";
 import { StatusTag } from "../status-tag";
 
 const HEADING_ID = "stock-by-lot-heading";
 const NOTE = "Oldest first, the order batches and sales use stock. It matches the cooler only after a count.";
 const NOTHING = "No lot holds stock.";
+const NO_LOCATION = "No location yet";
 
 // Where the section is a table (the `stock-table` variant: the section is the container named `stocklots`
 // and at least 57rem wide at the current text size), each group's header line and its lines share one
@@ -40,6 +42,20 @@ function pairsOf(line: StockLot): Pair[] {
     : [["Batch", line.number, false], ["Produced", formatDate(line.stockDate), false], ...figures];
 }
 
+function targetOf(line: StockLot): MoveTarget {
+  return { kind: line.kind, stockId: line.stockId, number: line.number, locationId: line.locationId, location: line.location };
+}
+
+// A product's lbs at each location, in the order of the location list, then its lbs with no location.
+function totalsOf(productId: string, locations: Location[], locationStock: LocationStock[]): [string, string][] {
+  const order = new Map(locations.map((location, index) => [location.id, index]));
+  const rank = (row: LocationStock) => (row.locationId === null ? locations.length : (order.get(row.locationId) ?? locations.length));
+  return locationStock
+    .filter((row) => row.productId === productId)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((row) => [row.location ?? NO_LOCATION, formatWeight(row.lbs)]);
+}
+
 function groupsOf(lines: StockLot[]): StockLot[][] {
   const groups: StockLot[][] = [];
   for (const line of lines) {
@@ -52,33 +68,83 @@ function groupsOf(lines: StockLot[]): StockLot[][] {
 
 // Every lot and finished good that holds stock, grouped by product in the order of "Stock on hand", each
 // group in the order the engine draws it. The first line of a group is the one used next. Each figure is the
-// database's, rounded only for display.
-export function StockByLot({ lines }: { lines: StockLot[] }) {
+// database's, rounded only for display. Once a location exists, each line shows where it was last recorded
+// and can move, each group lists its lbs by location, and the lines with no location are listed first.
+export function StockByLot({
+  lines,
+  locations,
+  locationStock,
+}: {
+  lines: StockLot[];
+  locations: Location[];
+  locationStock: LocationStock[];
+}) {
+  const placed = locations.length > 0;
+  const body = (
+    <>
+      <p className="mb-4 text-sm text-ink-secondary">{NOTE}</p>
+      {placed && <NeedsALocation lines={lines.filter((line) => line.locationId === null)} />}
+      <div className="flex flex-col gap-6">
+        {groupsOf(lines).map((group) => (
+          <StockGroup
+            key={group[0]!.productId}
+            lines={group}
+            totals={placed ? totalsOf(group[0]!.productId, locations, locationStock) : null}
+          />
+        ))}
+      </div>
+    </>
+  );
   return (
     <section
       aria-labelledby={HEADING_ID}
       className="@container/stocklots rounded-card border border-card-border bg-surface p-3.5 desk:p-4"
     >
-      <h2 id={HEADING_ID} className="mb-1 text-xl font-semibold">
+      {/* Takes focus when a closing Move dialog has no button of its lot left to return to. */}
+      <h2 id={HEADING_ID} tabIndex={-1} className="mb-1 text-xl font-semibold">
         Stock by lot
       </h2>
       {lines.length === 0 ? (
         <p className="mt-2 text-base">{NOTHING}</p>
+      ) : placed ? (
+        <MoveArea locations={locations} headingId={HEADING_ID}>
+          {body}
+        </MoveArea>
       ) : (
-        <>
-          <p className="mb-4 text-sm text-ink-secondary">{NOTE}</p>
-          <div className="flex flex-col gap-6">
-            {groupsOf(lines).map((group) => (
-              <StockGroup key={group[0]!.productId} lines={group} />
-            ))}
-          </div>
-        </>
+        body
       )}
     </section>
   );
 }
 
-function StockGroup({ lines }: { lines: StockLot[] }) {
+// The lines with no location, in the order they run in the product groups. Hidden once every line is placed.
+function NeedsALocation({ lines }: { lines: StockLot[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="mb-6">
+      <h3 id="needs-a-location" className="mb-2 text-base font-semibold">
+        Needs a location
+      </h3>
+      <ul aria-labelledby="needs-a-location" className="flex flex-col">
+        {lines.map((line) => (
+          <li
+            key={line.stockId}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-card-border py-2"
+          >
+            <span className="min-w-0 flex-[1_1_16rem] break-words text-base font-medium">{`${line.code} ${line.description}`}</span>
+            <span className="whitespace-nowrap text-base">{`${line.kind === "raw" ? "Lot" : "Batch"} ${line.number}`}</span>
+            <span className="whitespace-nowrap text-base tabular-nums">{formatWeight(line.lbsLeft)}</span>
+            <span className="ml-auto">
+              <MoveButton target={targetOf(line)} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function StockGroup({ lines, totals }: { lines: StockLot[]; totals: [string, string][] | null }) {
   const first = lines[0]!;
   const kind = first.kind;
   const headingId = `stock-by-lot-${first.productId}`;
@@ -87,6 +153,18 @@ function StockGroup({ lines }: { lines: StockLot[] }) {
       <h3 id={headingId} className="mb-2 break-words text-base font-semibold">
         {`${first.code} ${first.description}`}
       </h3>
+      {/* Each lbs figure stays whole on its line; a long location name wraps. */}
+      {totals && (
+        <p className="mb-2 break-words text-sm">
+          {totals.map(([name, lbs], index) => (
+            <span key={name + index}>
+              {index > 0 && ", "}
+              {`${name}: `}
+              <span className="whitespace-nowrap tabular-nums">{lbs}</span>
+            </span>
+          ))}
+        </p>
+      )}
       {/* Where the section is a table the header line names the columns; each line's own labels stay in the page. */}
       <div
         aria-hidden="true"
@@ -126,6 +204,20 @@ function StockGroup({ lines }: { lines: StockLot[] }) {
                 </div>
               ))}
             </dl>
+            {/* In the table, a second row under the line's values: its location, then its Move button. */}
+            {totals && (
+              <div
+                className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 stock-table:col-start-2 stock-table:pb-2 ${SPAN[kind]}`}
+              >
+                <dl className="min-w-0 grow stock-table:grow-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5 stock-table:justify-start stock-table:gap-x-2">
+                    <dt className="text-sm text-ink-secondary">Location</dt>
+                    <dd className={WRAPPING_VALUE}>{line.location ?? NO_LOCATION}</dd>
+                  </div>
+                </dl>
+                <MoveButton target={targetOf(line)} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

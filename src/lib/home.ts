@@ -170,10 +170,13 @@ export interface StockLot {
   lbsLeft: number;
   costPerLb: number;
   value: number;
+  // The last recorded location, null for a line that has never moved.
+  locationId: string | null;
+  location: string | null;
 }
 
 const STOCK_LOT_COLUMNS =
-  "stock_id, kind, product_id, code, description, number, vendor, stock_date, draw_rank, lbs_left, cost_per_lb, value";
+  "stock_id, kind, product_id, code, description, number, vendor, stock_date, draw_rank, lbs_left, cost_per_lb, value, location_id, location";
 
 function stockKind(kind: string | null): StockLot["kind"] {
   if (kind === "raw" || kind === "finished") return kind;
@@ -218,5 +221,84 @@ export async function listStockLots(client: TypedClient): Promise<StockLot[]> {
     lbsLeft: required(row.lbs_left, "listStockLots"),
     costPerLb: required(row.cost_per_lb, "listStockLots"),
     value: required(row.value, "listStockLots"),
+    locationId: row.location_id,
+    location: row.location,
+  }));
+}
+
+export interface Location {
+  id: string;
+  name: string;
+}
+
+// By name ignoring letter case, then by id.
+function byName(a: Location, b: Location): number {
+  const x = a.name.toLowerCase();
+  const y = b.name.toLowerCase();
+  if (x !== y) return x < y ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+// Every location, by name ignoring letter case and then by id. Read whole,
+// page by page in id order, so a long list is never cut short.
+export async function listLocations(client: TypedClient): Promise<Location[]> {
+  let rows;
+  try {
+    rows = await readAllPages(
+      async (from, to) => {
+        const { data, error, count } = await client
+          .from("locations")
+          .select("id, name", { count: "exact" })
+          .order("id")
+          .range(from, to);
+        if (error) throw new Error(error.message);
+        if (count === null) throw new Error("the database sent no count");
+        return { rows: data, count };
+      },
+      (row) => row.id,
+      "locations",
+    );
+  } catch (error) {
+    throw new Error(`listLocations failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return rows.map((row) => ({ id: row.id, name: row.name })).sort(byName);
+}
+
+export interface LocationStock {
+  productId: string;
+  // Null for the product's lbs with no location.
+  locationId: string | null;
+  location: string | null;
+  lbs: number;
+}
+
+// The lbs each product holds at each location, summed in the database. Read
+// whole, page by page, by product and then location with no location first.
+export async function listLocationStock(client: TypedClient): Promise<LocationStock[]> {
+  let rows;
+  try {
+    rows = await readAllPages(
+      async (from, to) => {
+        const { data, error, count } = await client
+          .from("v_location_stock")
+          .select("product_id, location_id, location, lbs", { count: "exact" })
+          .order("product_id")
+          .order("location_id", { nullsFirst: true })
+          .range(from, to);
+        if (error) throw new Error(error.message);
+        if (count === null) throw new Error("the database sent no count");
+        return { rows: data, count };
+      },
+      (row) => `${row.product_id}/${row.location_id ?? ""}`,
+      "location totals",
+    );
+  } catch (error) {
+    throw new Error(`listLocationStock failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return rows.map((row) => ({
+    productId: required(row.product_id, "listLocationStock"),
+    locationId: row.location_id,
+    location: row.location,
+    lbs: required(row.lbs, "listLocationStock"),
   }));
 }

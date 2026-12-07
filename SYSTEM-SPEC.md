@@ -64,6 +64,7 @@ key. Money is stored as exact decimals, never floating point. Weights are in pou
 - product_fees: product_id (fk products), fee_type_id (fk fee_types), amount_per_lb. Composite key of the two ids. Holds the per-lb processing fees for each finished product.
 - labor_rate: id (always true, so the table holds at most one row), rate_per_hour (dollars per hour, above 0 and below 1,000, 2 decimals), updated_at. The one labor rate a batch saved with a crew is costed at. It changes only through set_labor_rate; operators and service_role read it, and nothing else writes it.
 - business_details: id (a key that is always true, so the table holds one record at most), business_name, address (may hold line breaks), phone. Each field needs a character that is not white space. The business's own details, printed on every invoice. Operators may insert and update the record; no one may delete it.
+- locations: id, name (1 to 40 characters with no white space at either end, unique ignoring letter case), created_at. The places in the plant where a lot can sit, such as a cooler or a freezer. Operators and service_role insert and rename them; no one may delete one.
 
 Note on the finished-product recipe: for the MVP each finished product is made from
 exactly one raw product (a one-to-one recipe via raw_product_id). Multi-ingredient
@@ -78,6 +79,7 @@ processing fees (cutting, freezing, overhead, and so on) remain per-lb.
 
 - inventory_balances: product_id (pk, fk products, raw products only), qty_on_hand (lbs), moving_avg_cost (per lb), updated_at. This is the authoritative rolling average used for forward pricing. It is the stock-on-hand average: the value of the lbs still on hand divided by those lbs, rounded to 4 decimals. When no lbs are on hand it is the zero-stock average that docs/costing.md gives.
 - lots: id, lot_number (unique, human readable), product_id (fk products, a raw product), vendor_id (fk vendors), received_date, weight_lbs (as received), unit_cost (per lb, the true price paid), remaining_lbs (depletes as production consumes it), notes, created_at, receipt_seq (insertion order, breaks ties between lots with the same received_date), prior_avg_cost (the product's moving_avg_cost just before this lot was received), voided_at and void_reason (both set or both empty), corrected_unit_cost and corrected_weight_lbs (the values of the latest correction, empty on a lot never corrected), and current_unit_cost and current_weight_lbs (generated: the corrected value, or the recorded one when there is none). A lot is both the cost record and the traceability anchor. vendor_id is required. unit_cost, weight_lbs, product_id, vendor_id, received_date, lot_number, and prior_avg_cost are immutable once written; a database trigger refuses any change to them. Remaining lbs run from 0 to current_weight_lbs. Every reader that costs or weighs a lot reads the current columns.
+- lot_moves: id, lot_id (fk lots) or finished_goods_id (fk finished_goods), exactly one of the two, from_location_id (fk locations, empty for a lot's first move), to_location_id (fk locations), moved_by (the user who moved it, empty for a move a database login made), moved_at, move_seq (insertion order; the latest move has the highest number). One row per move_lot call. A lot's location is the one its latest move names, and a lot never moved has none. A move is never changed or deleted, and it changes no lbs and no cost.
 
 ### Production
 
@@ -117,7 +119,9 @@ the app is allowed to bypass.
 - v_daily_sales: one row per sale date that has a sale not voided, with `sale_date` and `sales_total`, the sum of lbs sold times price per lb over that date's sales that are not voided. A date whose sales are all voided has no row. The "Today" page reads it.
 - v_stock_value: one row of `raw_value` (every lot's remaining lbs at its current cost), `finished_value` (every finished good's remaining lbs at its cost per lb), and `total_value` (the two added), all unrounded. A caller who can read no lot or finished good gets no row. The "Today" page reads it.
 - v_stock_on_hand: one row per product, active or not, with `product_id`, `code`, `description`, `kind`, `active`, and `lbs_on_hand`: a raw product's balance (0 with no balance row) or a finished product's remaining lbs summed over its finished goods (0 with none). The "Today" page reads it.
-- v_stock_lots: one row per raw lot and per finished good with lbs left above 0, with `stock_id`, `kind` (`raw` or `finished`), `product_id`, `code`, `description`, `number` (the lot or batch number), `vendor` (the lot's vendor, empty for a finished good), `stock_date` (the received or produced date), `draw_rank`, `lbs_left`, `cost_per_lb` (a lot's current cost, or a finished good's cost per lb), and `value` (lbs left times cost per lb, unrounded). `draw_rank` counts from 1 for each product in the order the engine draws its stock: by date, then by entry order. Per product its lbs add up to `v_stock_on_hand`, and per kind its values add up to `v_stock_value`. The "Today" page reads it.
+- v_stock_lots: one row per raw lot and per finished good with lbs left above 0, with `stock_id`, `kind` (`raw` or `finished`), `product_id`, `code`, `description`, `number` (the lot or batch number), `vendor` (the lot's vendor, empty for a finished good), `stock_date` (the received or produced date), `draw_rank`, `lbs_left`, `cost_per_lb` (a lot's current cost, or a finished good's cost per lb), `value` (lbs left times cost per lb, unrounded), and `location_id` and `location` (its row's in `v_lot_locations`, both empty for a lot never moved). `draw_rank` counts from 1 for each product in the order the engine draws its stock: by date, then by entry order. Per product its lbs add up to `v_stock_on_hand`, and per kind its values add up to `v_stock_value`. The "Today" page reads it.
+- v_lot_locations: one row per raw lot and per finished good with at least one move, with `kind` (`raw` or `finished`), `stock_id`, and the `location_id` and `location` (its name) of its move with the highest move_seq. It is the one place a lot's latest move is chosen.
+- v_location_stock: one row per product and location holding lbs, and one per product for its lbs with no location, with `product_id`, `location_id` and `location` (both empty for lbs with no location), and `lbs`, the sum of `lbs_left` over that product's `v_stock_lots` rows at that location. Per product its lbs add up to `v_stock_on_hand`. The "Today" page reads it.
 - raw_cost_report(p_from, p_to): a read function rather than a view, because only a function takes the period and still works out every figure in the database. It runs as the caller, writes nothing, and only an operator may call it. A period receipt of a product is a lot of it that is not voided and was received from `p_from` to `p_to`, both included, counted at its current weight and cost. One row per raw product that is active or has a period receipt, in code order, with `product_id`, `code`, `description`, `receipts` (the number of period receipts, which shows when the lowest and highest come from one receipt), `lbs_received` (their current weights added), `average_paid` (see `docs/costing.md`), `lowest_paid` and `highest_paid` (the least and greatest current cost), `lowest_vendor` and `lowest_received` (the vendor and received date of the latest period receipt at the lowest cost), and `highest_vendor` and `highest_received` (the same at the highest cost). Latest is by received date and then by entry order, because that is the vendor the owner would call back. A product with no period receipt has 0 receipts, 0 lbs, and null for everything else. A null date, or `p_from` after `p_to`, is refused. The Reports page reads it.
 
 ## 5. The deterministic engine (behavioral contracts, no code)
@@ -125,8 +129,9 @@ the app is allowed to bypass.
 Eight operations are the only way inventory and cost change: receive raw, produce a
 batch, record a sale, void a receipt, void a sale, adjust a lot, correct a receipt, and
 reverse a batch.
+A ninth, move a lot, records where a lot sits and changes no lbs and no cost.
 The app and the AI call these; nothing writes to lots, inventory_balances, production,
-finished goods, sales, lot_adjustments, or receipt_corrections directly. Each operation checks that the caller is the
+finished goods, sales, lot_adjustments, receipt_corrections, or lot_moves directly. Each operation checks that the caller is the
 owner, refuses invalid arguments before it takes any lock, and changes nothing when
 it refuses. Receive raw, produce a batch, void a receipt, adjust a lot, correct a receipt, and reverse a batch lock the raw
 product, so they queue one behind another on that product. Correct a receipt also locks the
@@ -134,7 +139,11 @@ finished products made from the lot, after the raw product. Reverse a batch lock
 finished product after the raw product, before it locks the batch. Record a sale and void a
 sale lock the finished product they draw from, so they queue one behind another on that
 product. Producing a batch and recording a sale on one finished product lock different
-things and do not queue on each other. After it has its lock, an operation reads stock
+things and do not queue on each other. Move a lot locks the raw product for a raw lot, so
+it queues behind the operations that lock that raw product. For a finished lot it locks the
+finished product as a sale does, so it queues behind record a sale, void a sale, correct a
+receipt, and reverse a batch on that product, but not behind produce a batch. It then locks
+the lot itself. After it has its lock, an operation reads stock
 or lot state and refuses a call that no longer fits (a shortfall, or a lot already void).
 
 ### Receive raw
@@ -223,6 +232,19 @@ row's lbs to the lot it came from; and marks the batch reversed with the reason 
 time. The consumption rows stay as the record, and the raw product's average moves to
 the stock-on-hand average. It is refused when the batch is already reversed, when the
 batch does not exist, and for a blank reason. A reversal cannot be undone.
+
+### Move a lot
+
+Input: a raw lot or a finished lot, and a location.
+Behavior: records one move: the lot, the location it was last recorded at (none for its
+first move), the new location, who moved it, and when. The lot's location is the new one.
+A lot moves whole. A move changes no lbs and no cost, and it is never changed or deleted,
+so every move stays readable. It is refused, in this order, for a kind other than raw or
+finished, no location, a location that does not exist, a lot that does not exist, a void
+lot or a reversed batch, a lot with no lbs left, and a lot already recorded at that
+location. The last three checks run after the lock, so a move that waited behind an
+adjustment, a void, or a reversal reads what that change left. Two moves of one lot take
+turns.
 
 ## 6. Costing guarantees (the invariants)
 
@@ -364,7 +386,7 @@ margins, warns you before you lose money, and traces a recall in seconds.
 ## 11. Non-negotiable boundaries (seed these into project rules)
 
 - Never compute cost, price, shrink, average, or margin outside the deterministic engine.
-- Never write to lots, inventory_balances, production, finished goods, sales, lot_adjustments, or receipt_corrections except through the operations in section 5.
+- Never write to lots, inventory_balances, production, finished goods, sales, lot_adjustments, receipt_corrections, or lot_moves except through the operations in section 5.
 - Never change a lot's unit cost after it is recorded. A correction adds a current cost beside it.
 - Never let the AI answer with a fabricated or freely generated query; answers come only from the typed query catalog over the views and the app's typed reads.
 - Never write AI-extracted data without human confirmation.

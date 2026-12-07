@@ -166,6 +166,25 @@ export async function adjustLot(client: TypedClient, input: AdjustLotInput): Pro
   return data as Lot;
 }
 
+export type LotMove = Functions["move_lot"]["Returns"];
+
+export interface MoveLotInput {
+  // "raw" for a lots id, "finished" for a finished_goods id; the engine refuses any other.
+  kind: string;
+  stockId: string;
+  locationId: string;
+}
+
+export async function moveLot(client: TypedClient, input: MoveLotInput): Promise<LotMove> {
+  const { data, error } = await client.rpc("move_lot", {
+    p_kind: input.kind,
+    p_stock_id: input.stockId,
+    p_location_id: input.locationId,
+  });
+  if (error) throw rpcError("moveLot", error);
+  return data as LotMove;
+}
+
 // True for an operator, false for a signed-in user who is not on the allowlist.
 // Any other failure (network, expired session) throws, so it is never read as "not allowed".
 export async function isOperator(client: TypedClient): Promise<boolean> {

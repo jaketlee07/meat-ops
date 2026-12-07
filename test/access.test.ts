@@ -20,6 +20,7 @@ import {
   VENDOR_ID,
   assertLedgerInvariants,
   closePool,
+  insertLocation,
   query,
   resetTestData,
   tableFingerprints,
@@ -37,7 +38,7 @@ const env = resolveStackEnv();
 type Loose = SupabaseClient;
 const loose = (c: unknown): Loose => c as Loose;
 
-const MASTER_TABLES = ["vendors", "customers", "products", "fee_types", "product_fees", "business_details"];
+const MASTER_TABLES = ["vendors", "customers", "products", "fee_types", "product_fees", "business_details", "locations"];
 const FIRST_COLUMN_FILTER_FALLBACK = "id";
 
 interface Relation {
@@ -187,6 +188,8 @@ function masterRow(table: string, suffix: string, refs: Refs): Record<string, un
       return { product_id: refs.productId, fee_type_id: refs.feeTypeId, amount_per_lb: 0.01 };
     case "business_details":
       return { business_name: `Business ${suffix}`, address: "1 Test Way\nTestville", phone: "555-0100" };
+    case "locations":
+      return { name: `Location ${suffix}` };
     default:
       throw new Error(`no master-data payload for ${table}`);
   }
@@ -199,6 +202,7 @@ const MASTER_UPDATE: Record<string, { col: string; value: unknown }> = {
   products: { col: "description", value: "Product renamed" },
   product_fees: { col: "amount_per_lb", value: 0.02 },
   business_details: { col: "phone", value: "555-0101" },
+  locations: { col: "name", value: "Location renamed" },
 };
 
 // Insert then update one row in each master-data table as `c`, then read each
@@ -207,7 +211,7 @@ const MASTER_UPDATE: Record<string, { col: string; value: unknown }> = {
 async function masterRound(c: Loose): Promise<void> {
   const suffix = randomUUID().slice(0, 8);
   const refs: Refs = { productId: PROD_502_ID, feeTypeId: "" };
-  const order = ["vendors", "customers", "fee_types", "products", "product_fees", "business_details"];
+  const order = ["vendors", "customers", "fee_types", "products", "product_fees", "business_details", "locations"];
   expect([...order].sort()).toEqual([...MASTER_TABLES].sort());
   for (const table of order) {
     if (table === "business_details") await query("delete from public.business_details");
@@ -218,7 +222,9 @@ async function masterRound(c: Loose): Promise<void> {
     if (table === "products") refs.productId = String(row.id);
 
     const key = table === "product_fees" ? { product_id: row.product_id, fee_type_id: row.fee_type_id } : { id: row.id };
-    const upd = MASTER_UPDATE[table]!;
+    const upd = { ...MASTER_UPDATE[table]! };
+    // Location names are unique ignoring case, so each round's rename carries its suffix.
+    if (table === "locations") upd.value = `${upd.value} ${suffix}`;
     let q = c.from(table).update({ [upd.col]: upd.value });
     for (const [k, v] of Object.entries(key)) q = q.eq(k, v as string);
     const res = await q.select();
@@ -483,6 +489,17 @@ beforeAll(async () => {
     pricePerLb: 5,
     saleDate: "2026-05-14",
   });
+  // Lot locations: the first lot moves to one made-up location, and the valid
+  // arguments move it to the other.
+  const shelfA = await insertLocation("Shelf A");
+  const shelfB = await insertLocation("Shelf B");
+  const moved = await loose(operatorTyped).rpc("move_lot", {
+    p_kind: "raw",
+    p_stock_id: lotId,
+    p_location_id: shelfA,
+  });
+  expect(moved.error, "operator move_lot").toBeNull();
+  exercised.add("move_lot");
   validArgs = {
     receive_lot: {
       p_product_id: RAW_TOM_ID,
@@ -538,6 +555,7 @@ beforeAll(async () => {
       ],
     },
     discard_import_draft: { p_draft_id: toDiscard.id },
+    move_lot: { p_kind: "raw", p_stock_id: lotId, p_location_id: shelfB },
   };
 });
 
