@@ -25,7 +25,7 @@ export default async function SaleInvoicePage({ params }: { params: Promise<{ sa
   const result = await readSaleInvoice(supabase, saleId);
 
   return (
-    <PageShell title="Invoice" current="sales" fullWidth>
+    <PageShell title="Invoice" current="sales" currentIsSection fullWidth>
       {result.kind === "no-invoice" && (
         <>
           <p>There&apos;s no invoice for this sale.</p>

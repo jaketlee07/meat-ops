@@ -33,6 +33,7 @@ export function PageError({
 
   return (
     <LoneCard>
+      <title>{`${heading} - Meat Ops`}</title>
       <h1 ref={headingRef} tabIndex={-1} aria-describedby={messageId} className="text-title font-bold">
         {heading}
       </h1>

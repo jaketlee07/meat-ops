@@ -36,7 +36,8 @@ const PAGES: ReadonlyArray<{ name: PageName; label: string; href: string; icon: 
 
 // The shell around a page: a side menu from 1024 px up, a top bar with a phone
 // menu below that, the page title, and the urgent banner. The link to the page
-// being shown carries aria-current="page" and the others carry none. Every page
+// being shown carries aria-current="page" and the others carry none; on a page under
+// a section (the invoice page, /reports) the section's link carries "true" instead. Every page
 // but /alerts runs the watch here and shows the urgent banner below the title
 // (alerts AC-0010 to AC-0017); /alerts shows its own failure line, and "Today" lists the open alerts
 // itself, so it shows no banner in any watch state. The count N
@@ -45,6 +46,7 @@ const PAGES: ReadonlyArray<{ name: PageName; label: string; href: string; icon: 
 export async function PageShell({
   title,
   current,
+  currentIsSection = false,
   fullWidth = false,
   mainClassName = "",
   banner = current !== "today",
@@ -52,6 +54,9 @@ export async function PageShell({
 }: {
   title: string;
   current: PageName;
+  // Says `current` is the section this page sits under, not the page itself, so its menu link is
+  // marked aria-current="true" in place of "page".
+  currentIsSection?: boolean;
   // Drops the desktop content cap, for a page that lays out wider than a single column.
   fullWidth?: boolean;
   // Extra classes for <main> itself, for a page that lays out its direct children as a grid.
@@ -65,19 +70,20 @@ export async function PageShell({
   const urgent = watch && watch.status === "ok" ? watch.urgent : 0;
   return (
     <div className="desk:flex">
+      <title>{`${title} - Meat Ops`}</title>
       <aside
         aria-label="Side menu"
         className="on-bar hidden h-dvh w-60 shrink-0 flex-col gap-1 overflow-y-auto px-3 py-4 desk:sticky desk:top-0 desk:flex"
       >
         <Brand />
-        <PrimaryNav current={current} urgent={urgent} />
+        <PrimaryNav current={current} section={currentIsSection} urgent={urgent} />
         <SignOutButton />
       </aside>
       <div className="min-w-0 desk:flex-1">
         <header className="on-bar flex min-h-15 items-center gap-1 px-2 desk:hidden">
           <PhoneMenu>
             <Brand />
-            <PrimaryNav current={current} urgent={urgent} />
+            <PrimaryNav current={current} section={currentIsSection} urgent={urgent} />
             <SignOutButton />
           </PhoneMenu>
           <h1 className="flex-1 text-lg font-bold">{title}</h1>
@@ -127,7 +133,7 @@ function Badge({ urgent, className }: { urgent: number; className: string }) {
   );
 }
 
-function PrimaryNav({ current, urgent }: { current: PageName; urgent: number }) {
+function PrimaryNav({ current, section, urgent }: { current: PageName; section: boolean; urgent: number }) {
   return (
     <nav aria-label="Primary">
       <ul className="flex flex-col gap-0.5">
@@ -135,8 +141,8 @@ function PrimaryNav({ current, urgent }: { current: PageName; urgent: number }) 
           <li key={page.name}>
             <Link
               href={page.href}
-              aria-current={page.name === current ? "page" : undefined}
-              className="flex min-h-control items-center gap-2.5 rounded-control px-2.5 font-medium text-on-bar/85 aria-[current=page]:bg-on-bar/16 aria-[current=page]:font-bold aria-[current=page]:text-on-bar aria-[current=page]:shadow-[inset_3px_0_0_var(--color-on-bar)]"
+              aria-current={page.name === current ? (section ? "true" : "page") : undefined}
+              className="flex min-h-control items-center gap-2.5 rounded-control px-2.5 font-medium text-on-bar/85 aria-[current]:bg-on-bar/16 aria-[current]:font-bold aria-[current]:text-on-bar aria-[current]:shadow-[inset_3px_0_0_var(--color-on-bar)]"
             >
               <LineIcon path={page.icon} size={18} strokeWidth={1.8} roundJoin />
               <span className="flex-1">{page.label}</span>

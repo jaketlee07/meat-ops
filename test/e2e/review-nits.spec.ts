@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import {
   callAsOperator,
   PROD_502_ID,
@@ -10,10 +10,11 @@ import {
   voidSaleCall,
 } from "../db";
 import { checkPageState } from "./a11y";
-import { setLook, TEXT_SIZES, WIDTHS } from "./home-page";
+import { restoreDailySalesRead, revokeDailySalesRead, setLook, TEXT_SIZES, WIDTHS } from "./home-page";
 import { box } from "./look-checks";
 import { addFinished, cardFor, setListPrice } from "./menu-page";
-import { OPERATOR_STATE } from "./states";
+import { REFUSED } from "./reports-page";
+import { NON_OPERATOR_STATE, OPERATOR_STATE } from "./states";
 import {
   lotNumberOf,
   openForm as openReceiving,
@@ -475,5 +476,218 @@ test.describe("layout", () => {
     expect(lines[0]).toBe(1);
     expect(lines[1]).toBeGreaterThanOrEqual(3);
     expect(Math.abs(gaps[1]! - gaps[0]!), "the gap under the date").toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe("the parent mark", () => {
+  const SIDE_PAGES = [
+    ["Today", "/"],
+    ["Receiving", "/receiving"],
+    ["Production", "/production"],
+    ["Menu", "/menu"],
+    ["Pricing", "/pricing"],
+    ["Sales", "/sales"],
+    ["Trace", "/trace"],
+    ["Invoices", "/invoices"],
+    ["Ask", "/ask"],
+    ["Alerts", "/alerts"],
+  ] as const;
+  const REPORTS_PERIOD = "/reports?from=2026-12-01&to=2026-12-06";
+
+  // In each Primary navigation, the side menu's and the phone menu's, the one link with an
+  // aria-current attribute goes to `href` and holds `value`; the top bar's Alerts link has none
+  // unless `topBarUnmarked` is false (the Alerts page marks its own top bar link).
+  async function expectMarked(page: Page, href: string, value: "page" | "true", topBarUnmarked = true) {
+    const navs = page.locator('nav[aria-label="Primary"]');
+    expect(await navs.count()).toBe(2);
+    for (const nav of await navs.all()) {
+      await expect(nav.locator("[aria-current]")).toHaveCount(1);
+      await expect(nav.locator("[aria-current]")).toHaveAttribute("href", href);
+      await expect(nav.locator("[aria-current]")).toHaveAttribute("aria-current", value);
+    }
+    if (topBarUnmarked) await expect(page.locator("#alerts-link")).not.toHaveAttribute("aria-current", /.*/);
+  }
+
+  async function seedInvoicePage(): Promise<string> {
+    await fixtureWithPrice();
+    return `/sales/${await seedSale(100)}/invoice`;
+  }
+
+  // The link's own look, read in the side menu at 1280 px or in the open phone menu at 390 px.
+  async function markLook(page: Page, url: string, href: string, phone: boolean) {
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 720 });
+    await page.goto(url);
+    if (phone) {
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+    }
+    const nav = phone
+      ? page.getByRole("dialog", { name: "Menu" }).locator('nav[aria-label="Primary"]')
+      : page.locator('aside nav[aria-label="Primary"]');
+    return nav.locator(`a[href="${href}"]`).evaluate((link) => {
+      const style = getComputedStyle(link);
+      return {
+        background: style.backgroundColor,
+        color: style.color,
+        weight: style.fontWeight,
+        shadow: style.boxShadow,
+      };
+    });
+  }
+
+  test("AC-0012: on the invoice page, the Sales link alone is marked, with the value true, in both menus", async ({
+    page,
+  }) => {
+    await page.goto(await seedInvoicePage());
+    await expect(page.getByRole("heading", { level: 1, name: "Invoice" }).first()).toBeAttached();
+    await expectMarked(page, "/sales", "true");
+  });
+
+  test("AC-0013: while /reports shows a report or refuses the period, the Today link alone is marked, with the value true, in both menus", async ({
+    page,
+  }) => {
+    await page.goto(REPORTS_PERIOD);
+    await expect(page.getByRole("heading", { level: 1, name: "Reports" }).first()).toBeAttached();
+    await expectMarked(page, "/", "true");
+    await page.goto("/reports?from=2026-12-06&to=2026-12-01");
+    await expect(page.getByRole("heading", { level: 1, name: "Reports" }).first()).toBeAttached();
+    await expect(page.getByText(REFUSED, { exact: true })).toBeVisible();
+    await expectMarked(page, "/", "true");
+  });
+
+  test("AC-0014: the marked link draws as the link to the page being shown, in the side menu at 1280 px and the phone menu at 390 px", async ({
+    page,
+  }) => {
+    const invoice = await seedInvoicePage();
+    for (const phone of [false, true]) {
+      const what = phone ? "phone menu, 390 px" : "side menu, 1280 px";
+      expect(await markLook(page, invoice, "/sales", phone), `Sales on the invoice page, ${what}`).toEqual(
+        await markLook(page, "/sales", "/sales", phone),
+      );
+      expect(await markLook(page, REPORTS_PERIOD, "/", phone), `Today on /reports, ${what}`).toEqual(
+        await markLook(page, "/", "/", phone),
+      );
+    }
+  });
+
+  test("AC-0015: widening from 1023 to 1024 px with the phone menu open closes it and focuses the side menu's marked link", async ({
+    page,
+  }) => {
+    const invoice = await seedInvoicePage();
+    for (const [url, name] of [
+      [invoice, "Sales"],
+      [REPORTS_PERIOD, "Today"],
+    ] as const) {
+      await page.setViewportSize({ width: 1023, height: 720 });
+      await page.goto(url);
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
+      await page.setViewportSize({ width: 1024, height: 720 });
+      await expect(page.locator("dialog[open]"), url).toHaveCount(0);
+      await expect(page.locator('aside nav[aria-label="Primary"]').getByRole("link", { name, exact: true }), url).toBeFocused();
+    }
+  });
+
+  for (const [label, href] of SIDE_PAGES) {
+    test(`AC-0016: on ${href}, the ${label} link alone is marked page, in both menus`, async ({ page }) => {
+      await page.goto(href);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();
+      await expectMarked(page, href, "page", false);
+    });
+  }
+});
+
+test.describe("titles and the installed name", () => {
+  const SIDE_PAGES: ReadonlyArray<readonly [string, string]> = [
+    ["Today", "/"],
+    ["Receiving", "/receiving"],
+    ["Production", "/production"],
+    ["Menu", "/menu"],
+    ["Pricing", "/pricing"],
+    ["Sales", "/sales"],
+    ["Trace", "/trace"],
+    ["Invoices", "/invoices"],
+    ["Ask", "/ask"],
+    ["Alerts", "/alerts"],
+  ];
+
+  // Runs `check` on every page AC-0017 names that loads by an address: each page the side menu
+  // links to, /reports, the invoice page, /sign-in (signed out), and the not-allowed view (a signed-in
+  // user who is not an operator). `what` names the page and `heading` is its heading.
+  async function onEachPage(
+    browser: Browser,
+    page: Page,
+    check: (page: Page, what: string, heading: string) => Promise<void>,
+  ) {
+    await fixtureWithPrice();
+    const invoice = `/sales/${await seedSale(100)}/invoice`;
+    const pages: Array<readonly [string, string]> = [
+      ...SIDE_PAGES,
+      ["Reports", "/reports?from=2026-12-01&to=2026-12-06"],
+      ["Invoice", invoice],
+    ];
+    for (const [heading, url] of pages) {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(heading);
+      await check(page, url, heading);
+    }
+    const others: Array<[string | { cookies: []; origins: [] }, string, string]> = [
+      [{ cookies: [], origins: [] }, "/sign-in", "Sign in"],
+      [NON_OPERATOR_STATE, "/receiving", "Not allowed"],
+    ];
+    for (const [state, url, heading] of others) {
+      const context = await browser.newContext({ storageState: state });
+      try {
+        const other = await context.newPage();
+        await other.goto(url);
+        await expect(other.getByRole("heading", { level: 1 })).toHaveText(heading);
+        await check(other, `${url} as ${heading}`, heading);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  const titleCount = (page: Page) => page.evaluate(() => document.querySelectorAll("title").length);
+
+  test("AC-0017: each page's title is its heading, a hyphen, and Meat Ops, with one title element, on every page and after a menu link", async ({
+    browser,
+    page,
+  }) => {
+    await onEachPage(browser, page, async (on, what, heading) => {
+      await expect(on, what).toHaveTitle(`${heading} - Meat Ops`);
+      expect(await titleCount(on), `${what}: title elements`).toBe(1);
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/receiving");
+    await page.locator('aside nav[aria-label="Primary"]').getByRole("link", { name: "Production", exact: true }).click();
+    await expect(page).toHaveURL(/\/production$/);
+    await expect(page).toHaveTitle("Production - Meat Ops");
+    expect(await titleCount(page), "title elements after the menu link").toBe(1);
+  });
+
+  test("AC-0018: while Today shows its error view, the title is Today - Meat Ops with one title element", async ({
+    page,
+  }) => {
+    await revokeDailySalesRead();
+    try {
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+      await expect(page).toHaveTitle("Today - Meat Ops");
+      expect(await titleCount(page)).toBe(1);
+    } finally {
+      await restoreDailySalesRead();
+    }
+  });
+
+  test("AC-0040: the head of each of those pages holds one apple-mobile-web-app-title meta with the content Meat Ops", async ({
+    browser,
+    page,
+  }) => {
+    await onEachPage(browser, page, async (on, what) => {
+      const metas = on.locator('head meta[name="apple-mobile-web-app-title"]');
+      await expect(metas, what).toHaveCount(1);
+      await expect(metas, what).toHaveAttribute("content", "Meat Ops");
+    });
   });
 });
