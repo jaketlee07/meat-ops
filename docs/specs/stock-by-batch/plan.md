@@ -1,7 +1,7 @@
 # Plan: stock-by-batch
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and the Areas table in `docs/architecture/overview.md`, and the design [`design.md`](design.md). Analogous production work: `supabase/migrations/20261110031106_home_figures.sql` (caller-run views with revoke and grant), `listStockOnHand` in `src/lib/home.ts` with `src/app/home/stock-on-hand.tsx` (a Today read and the part that renders it), `readAllPages` in `src/lib/trace.ts` (the complete paged read), and `src/app/trace/lot-list.tsx` with its custom variant in `src/app/globals.css` (a list that is cards in a narrow container and a table in a wide one). Their tests: `test/home-figures.test.ts`, `test/home-reads.test.ts`, `test/sales-data.test.ts` (its three `readAllPages` cases), `test/access.test.ts`, and `test/e2e/home.spec.ts`. Named uncertainty: the container width at which the lines become a table is `implementation-discovered`.
 
 > **Plan contract:** this is the implementation strategy. After approval, a

@@ -111,3 +111,9 @@ Each Durable Outputs row, read against the migration and the code:
   - Quality 1, fixed. The text-spacing test now requires exactly 17 measured values: two raw lines of six and one finished line of five. A value with no text box counts as outside its cell.
   - Frontend 1, fixed. Under text spacing, `stock-table:break-words` split `$2,074,074.06` between digits in the 7.5rem Value track. The Value track is now `minmax(8rem,1fr)` in both templates. The raw template's fixed minimums now come to 56.5rem with gaps and padding, under the 57rem switch. The test also fails when a line break splits a run of figures.
   - With the Value track set back to 7.5rem, the stronger test failed: "figures split across lines", `$2,074,074.06`. With 8rem, `test/e2e/stock-by-lot.spec.ts` plus `test/e2e/home.spec.ts` passed, 42 tests.
+
+## Code review round 3 (post-gates, delta `6c7b400..8cc349e`, 2026-12-07)
+
+- adversarial-reviewer and frontend-reviewer: both Clean with a Not checked section. Both adjudications are Clean, with every note refuted as settled or outside the contract. Files: `3-post-gates-*-raw.md` and `3-post-gates-*-adjudication.md`.
+- Final full run, `E2E_PORT=3200 npm test` at 8cc349e, after the folder check: pass. Vitest 1,172 tests in 61 files, then the browser suite 1,296 tests (14.5 min). The whole run took 917 s. `pg_class` held 705 rows.
+- Every finding from rounds 1 to 3 has a disposition. The current reviews are clean. `lint-spec-status`, `lint-graph-pointers --base-ref origin/main`, and `lint-priority-field` pass. Each of AC-0001 to AC-0032 is checked against the proof recorded above. Spec status is Shipped, and plan status is Done.
