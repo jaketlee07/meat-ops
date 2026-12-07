@@ -1,7 +1,7 @@
 # Plan: stock-reports
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and the Areas table in `docs/architecture/overview.md`. Analogous production work: `price_what_if` in `supabase/migrations/20261009070619_menu_pricing.sql` (a caller-run read function with an operator check, input refusals, revoke, and grant), `readAllPages` in `src/lib/trace.ts` as widened by `stock-by-batch` (the complete paged read), the invoice page `src/app/sales/[saleId]/invoice/page.tsx` with its print rule in `src/app/globals.css` (both from `sale-invoice`), `parseListSearch` in `src/lib/list-search.ts` (a date from the address), `WhatIfRow` in `src/lib/pricing.ts` (a function's nullable columns typed by hand), `PageShell` in `src/app/page-header.tsx` (the banner rule), and `src/app/sales/error.tsx` with `PageError` (a page's own error view). Their tests: `test/pricing.test.ts` (the what-if's refusals), `test/access.test.ts` (every function walked), `test/e2e/sale-invoice.spec.ts` (print emulation), and `test/e2e/home.spec.ts`. Named uncertainty: whether the Data API reports a row count for a set-returning function is `implementation-discovered` (T2).
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -24,7 +24,7 @@ One migration adds `raw_cost_report`, and its suite proves the rows, figures, ti
 
 - `AGENTS.md` hard rules 2, 3, 4, 6, 7, and 8, and `SYSTEM-SPEC.md` §11.
 - The Access model in `docs/architecture/overview.md`: no `anon` or `service_role` EXECUTE on any `public` function, and a non-operator's call fails with `42501`.
-- The build branch starts from `main` after `sale-invoice` (PR #71) and `stock-by-batch` merge, because it widens the invoice's print rule and reuses `readAllPages`'s widened form.
+- The build branch starts from `main` after `sale-invoice` (PR #71) and `stock-by-batch` merge, because it widens the invoice's print rule and reuses `readAllPages`'s widened form. The coordinating session cut it from `feat/sale-invoice` at `a043c7d` on 2026-12-07 so the build could start before #71 merged; it is rebased onto `origin/main` before its pull request.
 - Test setup writes the ledger only through the operations (`test/db.ts`). Every vendor, product, and figure in a test is made up.
 - Every install is `npm ci --ignore-scripts`. Before any reset or test run, run the folder check in `AGENTS.md`. The coordinating session picks the build folder's stack: on stack A the full run is `npm test`, and on stack B it is `E2E_PORT=3200 npm test`.
 - The stack holds only this branch's migrations whenever T1 runs `npm run gen:types` and at every test run. When the folder check lists no other folder on the stack, rebuild it from this folder's migrations by the `AGENTS.md` setup step for that stack. Before that rebuild drops another folder's migrations, the coordinating session has that folder rebuild from its own migrations before its next `npm run gen:types` or test run.
@@ -208,7 +208,7 @@ Owned by: T3
 
 **Tests:** (goal-based checks for AC-0038 and AC-0039)
 - AC-0038: the full run for the build folder's stack, after the folder check.
-- AC-0039: `git diff main...HEAD -- test/` and `git status --short test/`, each changed line read against the criterion's rule.
+- AC-0039: `git diff origin/main...HEAD -- test/` after the rebase, never a stale local `main`, and `git status --short test/`, each changed line read against the criterion's rule.
 
 **Done when:** the verification ledger records each result with its date.
 

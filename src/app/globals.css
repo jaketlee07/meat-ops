@@ -372,12 +372,13 @@
   }
 }
 
-/* The invoice page prints the invoice alone (sale-invoice AC-0028). On a page that holds an invoice, print
-   leaves out the shell's side menu, its phone top bar, and its title-and-banner block, which is <main>'s
-   first child. A page without an invoice prints as it shows. Outside every layer, so it wins over the
+/* The invoice page prints the invoice alone (sale-invoice AC-0028), and /reports prints its report alone
+   (stock-reports AC-0034). On a page that holds an invoice or a report, print leaves out the shell's side
+   menu, its phone top bar, and its title-and-banner block, which is <main>'s first child. A page without
+   either prints as it shows. Outside every layer, so it wins over the
    shell's own display utilities. */
 @media print {
-  body:has([data-invoice]) :is(aside[aria-label="Side menu"], header, main > div:first-child) {
+  body:has([data-invoice], [data-report]) :is(aside[aria-label="Side menu"], header, main > div:first-child) {
     display: none;
   }
 }

@@ -7,7 +7,7 @@ import { createSessionClient } from "../../../_server/session";
 import { Facts } from "../../../facts";
 import { NotAllowed } from "../../../not-allowed";
 import { PageShell } from "../../../page-header";
-import { PrintButton } from "./print-button";
+import { PrintButton } from "../../../print-button";
 
 const LINK = "inline-flex min-h-control min-w-control items-center rounded-control text-primary underline";
 

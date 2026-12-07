@@ -412,6 +412,12 @@ beforeAll(async () => {
   });
   expect(whatIf.error, "operator price_what_if").toBeNull();
   exercised.add("price_what_if");
+  const costReport = await loose(operatorTyped).rpc("raw_cost_report", {
+    p_from: "2026-05-01",
+    p_to: "2026-05-31",
+  });
+  expect(costReport.error, "operator raw_cost_report").toBeNull();
+  exercised.add("raw_cost_report");
 
   // Invoice drafts: each of the three functions called once as the operator,
   // then two more waiting drafts for the valid arguments below.
@@ -511,6 +517,7 @@ beforeAll(async () => {
     set_list_price: { p_product_id: PROD_502_ID, p_price_per_lb: 6 },
     set_labor_rate: { p_rate: 18.5 },
     price_what_if: { p_raw_product_id: RAW_TOM_ID, p_raw_cost_per_lb: 2.5 },
+    raw_cost_report: { p_from: "2026-05-01", p_to: "2026-05-31" },
     refresh_alerts: { p_today: "2026-05-20" },
     apply_alert_price: { p_alert_id: toReprice, p_price_per_lb: 5 },
     dismiss_alert: { p_alert_id: toDismiss },

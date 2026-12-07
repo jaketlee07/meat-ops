@@ -1,6 +1,6 @@
 # Spec: stock-reports
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `stock-reports` delivery contract in the intent [`docs/product/intents/stock-reports.md`](../../product/intents/stock-reports.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §4 and §11; the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)

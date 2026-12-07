@@ -4,7 +4,7 @@ This is the source of truth for the costing math. The tests in
 `test/costing.test.ts`, `test/engine.test.ts`, `test/corrections.test.ts`,
 `test/pricing.test.ts`, `test/receipt-corrections.test.ts`,
 `test/batch-reversal.test.ts`, `test/zero-stock.test.ts`,
-`test/alerts-corrections.test.ts`, `test/home-figures.test.ts`, `test/stock-lots.test.ts`, and `test/crew-labor.test.ts` encode every costing number below. The rules and reads around them are in
+`test/alerts-corrections.test.ts`, `test/home-figures.test.ts`, `test/stock-lots.test.ts`, `test/crew-labor.test.ts`, and `test/raw-cost-report.test.ts` encode every costing number below. The rules and reads around them are in
 `test/correction-rules.test.ts`, `test/corrections-data.test.ts`, and
 `test/save-correction.test.ts`, and the two pages' end-to-end checks are in
 `test/e2e/correct.spec.ts` and `test/e2e/reverse.spec.ts`. The display formats
@@ -15,7 +15,7 @@ wrong, not the test.
 
 The math lives only in Postgres: the functions `receive_lot`, `produce_batch`,
 `record_sale`, `void_receipt`, `void_sale`, `adjust_lot`, `correct_receipt`, and `reverse_batch`, the views
-`v_product_pricing`, `v_sale_summary`, `v_daily_sales`, `v_stock_value`, and `v_stock_lots`, and the function `price_what_if`.
+`v_product_pricing`, `v_sale_summary`, `v_daily_sales`, `v_stock_value`, and `v_stock_lots`, and the functions `price_what_if` and `raw_cost_report`.
 Nothing in TypeScript computes a cost, an average, or a price.
 
 ## Cost build-up per finished lb
@@ -480,6 +480,32 @@ and the total value is 2,323.8244.
 Worked example (`test/stock-lots.test.ts`). After the same receipts and batch,
 before any sale, the two lots' values are 600 × 1.68 = 1,008 and
 500 × 1.80 = 900, and the batch's finished good's is 308 × 2.6318 = 810.5944.
+
+## Cost paid over a period
+
+The Reports page shows, for each raw product, what the business paid for it over
+a period, worked out by `raw_cost_report` (`SYSTEM-SPEC.md` §4 says which
+products and receipts it counts). The receipts are the product's lots received
+in the period that are not voided, each at its current weight and cost, so a
+corrected receipt counts as corrected.
+
+```
+average_paid = round(sum(current_weight_lbs × current_unit_cost) / sum(current_weight_lbs), 4)
+```
+
+The average is weighted by weight, not a plain mean of the costs, so a big
+receipt moves it more than a small one. The stock-reports intent's 90-day
+measure reads it: how far this average sits above the lowest cost paid, per raw
+product per month. It never divides by 0: every lot's weight is above 0, and a product with no
+period receipt takes no average. `lowest_paid` and `highest_paid` are the least
+and greatest current cost among the same receipts, unrounded.
+
+Worked example (`test/raw-cost-report.test.ts`). Receipts of RAW-TOM of 300 lbs
+at $1.6800/lb and 700 lbs at $1.8125/lb give (504 + 1,268.75) / 1,000 =
+1.77275, which rounds to 1.7728, where the plain mean of the two costs rounds to
+1.7463. After the first receipt is corrected to 400 lbs at $1.5000/lb, the
+average is (600 + 1,268.75) / 1,100 = 1.698863..., which rounds to 1.6989, and
+`lowest_paid` is 1.5000.
 
 ## Rounding note
 
