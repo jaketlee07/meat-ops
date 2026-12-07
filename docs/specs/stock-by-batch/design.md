@@ -2,8 +2,9 @@
 
 **Decision sought:** approve one new `security_invoker` view, `v_stock_lots`, read once by the Today page, as the single source for which raw lots and finished batches hold stock, the order the engine draws them in, and each one's value at cost.
 **Author(s):** Claude, for jaketlee07
-**Status:** Draft
-**Last updated:** 2026-12-06
+**Status:** Superseded
+**Superseded by:** the current architecture in `docs/architecture/overview.md`, after PR #72 built this design (merged 2026-12-07).
+**Last updated:** 2026-12-07
 **Reviewers:** jaketlee07
 
 **Baseline, current architecture:** `docs/architecture/overview.md` (sections "Areas and change guidance", "Access model", and "The hosted project"), with `SYSTEM-SPEC.md` §4 "Derived reads (views)", §5, §6, and §11. The product intent is `docs/product/intents/stock-by-batch.md`.
