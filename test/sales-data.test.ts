@@ -294,7 +294,7 @@ const fakePages = (countFor: (call: number) => number) => {
 
 it("AC-0135: a count that changes between pages is read once more, then throws", async () => {
   const pages = fakePages((call) => 600 + call);
-  await expect(readAllPages(pages.read)).rejects.toThrow();
+  await expect(readAllPages(pages.read, (row) => row.sale_item_id, "sale lines")).rejects.toThrow();
   expect(pages.calls()).toBe(4);
   expect(PAGE_SIZE).toBeLessThan(600);
 });
@@ -308,13 +308,15 @@ it("AC-0135: a repeated sale line key at a stable count is read once more, then 
     }));
     return { rows, count: 600 };
   };
-  await expect(readAllPages(read)).rejects.toThrow("the sale lines changed while they were being read");
+  await expect(readAllPages(read, (row) => row.sale_item_id, "sale lines")).rejects.toThrow(
+    "the sale lines changed while they were being read",
+  );
   expect(calls).toBe(2 * Math.ceil(600 / PAGE_SIZE));
 });
 
 it("AC-0135: a repeat with a stable count returns its set", async () => {
   const pages = fakePages((call) => (call === 1 ? 601 : 600));
-  const rows = await readAllPages(pages.read);
+  const rows = await readAllPages(pages.read, (row) => row.sale_item_id, "sale lines");
   expect(rows).toHaveLength(600);
   expect(pages.calls()).toBe(4);
 });

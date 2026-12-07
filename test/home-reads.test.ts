@@ -6,6 +6,7 @@ import { listOpenAlerts } from "../src/lib/alerts.js";
 import {
   getStockValue,
   getTodaySales,
+  listStockLots,
   listStockOnHand,
   listTodayBatches,
   listTodayReceipts,
@@ -32,6 +33,7 @@ const RELATIONS_AND_READS: ReadonlyArray<[relation: string, read: (client: Typed
   ["production_batches", (client) => listTodayBatches(client, TODAY)],
   ["v_sale_summary", (client) => listTodaySales(client, TODAY)],
   ["v_alerts", (client) => listOpenAlerts(client)],
+  ["v_stock_lots", (client) => listStockLots(client)],
 ];
 
 async function restoreAll(): Promise<void> {

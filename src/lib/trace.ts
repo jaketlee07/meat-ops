@@ -193,12 +193,15 @@ export interface PageRead<T> {
   count: number;
 }
 
-// Reads every page of a set whose rows carry a unique saleItemId key. PostgREST
-// stops a read at max_rows without an error, so the set counts only when every
-// page reported the same count and it holds exactly that many distinct keys.
-// One repeat is allowed; a second miss throws rather than return a partial list.
-export async function readAllPages<T extends { sale_item_id: string | null }>(
+// Reads every page of a set whose rows each carry a unique key, read by keyOf.
+// PostgREST stops a read at max_rows without an error, so the set counts only
+// when every page reported the same count and it holds exactly that many
+// distinct keys. One repeat is allowed; a second miss throws rather than return a
+// partial list, naming the set as `what`.
+export async function readAllPages<T>(
   readPage: (from: number, to: number) => Promise<PageRead<T>>,
+  keyOf: (row: T) => string | null,
+  what: string,
 ): Promise<T[]> {
   const attempt = async (): Promise<T[] | null> => {
     const rows: T[] = [];
@@ -210,11 +213,11 @@ export async function readAllPages<T extends { sale_item_id: string | null }>(
       if (page.rows.length === 0) break;
       rows.push(...page.rows);
     }
-    const distinct = new Set(rows.map((row) => row.sale_item_id));
+    const distinct = new Set(rows.map(keyOf));
     return rows.length === count && distinct.size === count ? rows : null;
   };
   const rows = (await attempt()) ?? (await attempt());
-  if (rows === null) throw new Error("the sale lines changed while they were being read");
+  if (rows === null) throw new Error(`the ${what} changed while they were being read`);
   return rows;
 }
 
@@ -245,7 +248,7 @@ export async function getLotTrace(client: TypedClient, lotNumber: string): Promi
       if (error) throw new Error(error.message);
       if (count === null) throw new Error("the database sent no count");
       return { rows: data as TraceRow[], count };
-    });
+    }, (row) => row.sale_item_id, "sale lines");
   } catch (error) {
     throw new Error(`getLotTrace failed: ${error instanceof Error ? error.message : String(error)}`);
   }

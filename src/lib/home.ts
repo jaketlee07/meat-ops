@@ -1,5 +1,6 @@
 import { required } from "./sales";
 import type { TypedClient } from "./supabase.js";
+import { readAllPages } from "./trace";
 
 // Typed reads for the "Today" page. Like receiving.ts, every read throws on
 // error: none returns an empty list, a zero, or a missing row in place of a
@@ -153,5 +154,69 @@ export async function listStockOnHand(client: TypedClient): Promise<StockLine[]>
     code: required(row.code, "listStockOnHand"),
     description: required(row.description, "listStockOnHand"),
     lbsOnHand: required(row.lbs_on_hand, "listStockOnHand"),
+  }));
+}
+
+export interface StockLot {
+  stockId: string;
+  kind: "raw" | "finished";
+  productId: string;
+  code: string;
+  description: string;
+  number: string;
+  vendor: string | null;
+  stockDate: string;
+  drawRank: number;
+  lbsLeft: number;
+  costPerLb: number;
+  value: number;
+}
+
+const STOCK_LOT_COLUMNS =
+  "stock_id, kind, product_id, code, description, number, vendor, stock_date, draw_rank, lbs_left, cost_per_lb, value";
+
+function stockKind(kind: string | null): StockLot["kind"] {
+  if (kind === "raw" || kind === "finished") return kind;
+  throw new Error("listStockLots failed: the database sent a row of an unknown kind");
+}
+
+// Every lot and finished good that holds stock, by product code and then in the
+// order the engine draws them. The view is read whole, page by page, so a list
+// longer than one database read is never cut short. A finished good has no vendor.
+export async function listStockLots(client: TypedClient): Promise<StockLot[]> {
+  let rows;
+  try {
+    rows = await readAllPages(
+      async (from, to) => {
+        const { data, error, count } = await client
+          .from("v_stock_lots")
+          .select(STOCK_LOT_COLUMNS, { count: "exact" })
+          .order("code")
+          .order("draw_rank")
+          .order("stock_id")
+          .range(from, to);
+        if (error) throw new Error(error.message);
+        if (count === null) throw new Error("the database sent no count");
+        return { rows: data, count };
+      },
+      (row) => row.stock_id,
+      "stock lots",
+    );
+  } catch (error) {
+    throw new Error(`listStockLots failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return rows.map((row) => ({
+    stockId: required(row.stock_id, "listStockLots"),
+    kind: stockKind(row.kind),
+    productId: required(row.product_id, "listStockLots"),
+    code: required(row.code, "listStockLots"),
+    description: required(row.description, "listStockLots"),
+    number: required(row.number, "listStockLots"),
+    vendor: row.vendor,
+    stockDate: required(row.stock_date, "listStockLots"),
+    drawRank: required(row.draw_rank, "listStockLots"),
+    lbsLeft: required(row.lbs_left, "listStockLots"),
+    costPerLb: required(row.cost_per_lb, "listStockLots"),
+    value: required(row.value, "listStockLots"),
   }));
 }

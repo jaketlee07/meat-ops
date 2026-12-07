@@ -197,6 +197,8 @@ const PARAM_TYPES: Record<string, string> = {
   p_rate: "numeric",
   p_crew_size: "numeric",
   p_crew_hours: "numeric",
+  p_lot_number: "text",
+  p_batch_number: "text",
 };
 
 export const receiveCall = (

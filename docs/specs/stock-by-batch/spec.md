@@ -1,6 +1,6 @@
 # Spec: stock-by-batch
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `stock-by-batch` delivery contract in the intent [`docs/product/intents/stock-by-batch.md`](../../product/intents/stock-by-batch.md); the design [`design.md`](design.md), whose choices the owner made on 2026-12-06; the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §5, §6, and §11; the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)
