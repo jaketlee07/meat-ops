@@ -3,7 +3,7 @@
 - **Slug:** trace-lot-location
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Parent intent:** capability:warehouse-locations
@@ -85,7 +85,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`trace-lot-location` (spec, now):** a raw lot's trace on Trace shows where the lot's remaining lbs and each finished lot on hand from it were last recorded, or "No location yet", read from what `lot-locations` records. A sale's trace and the raw lot finder stay as they are: from a sale's trace, each raw lot already links to its own trace.
+- **`trace-lot-location` (spec, shipped in PR #82, merged 2026-12-07):** a raw lot's trace on Trace shows where the lot's remaining lbs and each finished lot on hand from it were last recorded, or "No location yet", read from what `lot-locations` records. A sale's trace and the raw lot finder stay as they are: from a sale's trace, each raw lot already links to its own trace.
 
 ### Decomposition decisions
 
@@ -112,6 +112,13 @@ The coordinating session (meat-ops-69) made these on the owner's delegation on 2
 - **Design context:** none beyond `docs/specs/lot-locations/` (its `v_lot_locations`, AC-0020).
 - **Delivery questions:** settled above, under Decomposition decisions.
 - **Provenance:** intent `trace-lot-location`, decomposed from `capability:warehouse-locations` (revision 2026-12-07, authority transferred to the repository).
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #82, merged as `23d45f0` on 2026-12-07 (America/Chicago); `docs/specs/trace-lot-location/spec.md`, Shipped, the intent's one delivery; its verification ledger's full runs, two implementation review rounds, and close-out section; the navigator's record query, which shows `spec:trace-lot-location` under this intent with no delivery diagnostic.
+- **Still open after closure:** the check in De-risk's `validation_hook` still decides the bet: the owner (the developer) runs the mock recall after the parent's spot check has passed, and that spot check waits until `lot-location-at-entry` has shipped too. The slice adds no migration. Trace reads `v_lot_locations`, which reaches the hosted project with the `lot-locations` migrations, before the app points at it (the overview's "The hosted project").
+- **Follow-ons:** none. The parent `warehouse-locations` stays Draft while `lot-location-at-entry` builds.
 
 ## Source
 
