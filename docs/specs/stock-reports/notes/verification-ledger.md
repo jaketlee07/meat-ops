@@ -151,3 +151,23 @@ Subject: the fixes since round 1, diffed from round 1's subject rebuilt as a com
 - `npm run audit` exits 0. Its one moderate report is the Next.js advisory that `main` already ships; this branch changes no dependency, and the upgrade is the owner's call.
 - The final diff holds only made-up names and figures, and no file from `private/`.
 
+## Rebase onto `35c81e4` (2026-12-07)
+
+- Rebased onto `origin/main` at `35c81e4`, which holds #77 (`edb264b`, `lot-count-and-write-off`) and the close-outs #75 and #76. Only the feature commit changed (`ffacfe4` became `729fdcc`). #77 adds no migration, so `20261207064920_raw_cost_report.sql` stays the latest.
+- Two conflicts, each resolved by keeping both sides:
+  - `test/global-setup.ts`: #77's grant heals for `lots` and `lot_adjustments`, then this branch's heal of EXECUTE on `raw_cost_report`.
+  - `docs/architecture/overview.md`: the `src/lib/`, `src/app/`, `test/`, and `test/e2e/` rows, merged word by word against `cb43764`. A script confirmed each merged row differs from `main`'s row by exactly this branch's word changes, and from this branch's old row by exactly #77's.
+- The folder moved to stack A by the coordinating session's choice, since stack B is the lot-locations build. `supabase/.env` was deleted. After the folder check, a guarded `supabase db reset` rebuilt stack A from this folder's migrations. `.env` was remade from stack A (port 54321). `npm run gen:types` changed nothing, and `npm run typecheck` passes.
+- AC-0039, read again from the branch point `35c81e4`: `git diff origin/main...HEAD -- test/` changes the same 7 files with the same lines as the T5 read, and `git status --short test/` is empty.
+- One delta adversarial review of the resolutions (`.context/reviews/rebase-35c81e4/1-delta-adversarial-reviewer-raw.md`, ignored):
+
+| Finding | Disposition |
+| --- | --- |
+| Concern 1: the overview's `src/app/` row said no page keeps the 34rem cap, but `/reports` does not pass `fullWidth` | Fixed. The row says `/reports` alone keeps the cap. |
+| Concern 2: this ledger still named `cb43764` as the branch point | Fixed by this section. |
+| Nit 3: the `test/e2e/` row says only `home.spec.ts` fails a read by revoking a grant, though `reports.spec.ts` and `sale-invoice.spec.ts` do too | Left for the review-nits clean-up. The sentence is `main`'s and was already false there. |
+| Nit 4: `stock-by-batch-review-nits.md` names three reads that wrap `readAllPages` alike, and `getRawCostReport` is a fourth | Left for the review-nits clean-up, which reads that item. |
+| Nit 5: `lot-count-and-write-off.md` says `stock-reports` owns reports, while `stock-reports.md` leaves out counts and write-offs, so a report of past adjustments has no owner | Left for the stock-reports close-out, which edits that intent. |
+
+- The coordinating session (meat-ops-69), on the owner's delegation on 2026-12-07, gave a standing approval for the Realtime slot fix on this build's full runs on stack A until it merges.
+
