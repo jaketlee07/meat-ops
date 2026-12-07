@@ -3,12 +3,21 @@ import { appToday } from "../lib/app-today";
 import { alertText } from "../lib/alert-text";
 import { listOpenAlerts } from "../lib/alerts";
 import { NO_OPEN_ALERTS } from "../lib/failures";
-import { getStockValue, getTodaySales, listStockOnHand, listTodayBatches, listTodayReceipts, listTodaySales } from "../lib/home";
+import {
+  getStockValue,
+  getTodaySales,
+  listStockLots,
+  listStockOnHand,
+  listTodayBatches,
+  listTodayReceipts,
+  listTodaySales,
+} from "../lib/home";
 import { isOperator } from "../lib/rpc";
 import { runWatch } from "./_server/watch";
 import { createSessionClient } from "./_server/session";
 import { OpenAlerts } from "./home/open-alerts";
 import { SalesAndStockValue } from "./home/sales-and-stock";
+import { StockByLot } from "./home/stock-by-lot";
 import { StockOnHand } from "./home/stock-on-hand";
 import { TodaysEntries } from "./home/entries";
 import { NotAllowed } from "./not-allowed";
@@ -27,7 +36,7 @@ export default async function TodayPage() {
 
   const watch = await runWatch();
   const today = appToday(new Date());
-  const [sales, stock, alerts, receipts, batches, todaySales, lines] = await Promise.all([
+  const [sales, stock, alerts, receipts, batches, todaySales, lines, stockLots] = await Promise.all([
     getTodaySales(supabase, today),
     getStockValue(supabase),
     listOpenAlerts(supabase),
@@ -35,6 +44,7 @@ export default async function TodayPage() {
     listTodayBatches(supabase, today),
     listTodaySales(supabase, today),
     listStockOnHand(supabase),
+    listStockLots(supabase),
   ]);
 
   // In place of the list: the failed watch's line, or the empty line.
@@ -57,6 +67,7 @@ export default async function TodayPage() {
             <StockOnHand lines={lines} />
           </div>
         </div>
+        <StockByLot lines={stockLots} />
       </div>
     </PageShell>
   );

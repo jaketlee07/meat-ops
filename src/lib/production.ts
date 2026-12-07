@@ -206,7 +206,7 @@ async function listSalesOnBatch(client: TypedClient, batchId: string, what: stri
       if (error) throw new Error(error.message);
       if (count === null) throw new Error("the database sent no count");
       return { rows: data, count };
-    });
+    }, (line) => line.sale_item_id, "sale lines");
   } catch (error) {
     throw new Error(`${what} failed: ${error instanceof Error ? error.message : String(error)}`);
   }

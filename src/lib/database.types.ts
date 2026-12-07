@@ -1281,6 +1281,23 @@ export type Database = {
           },
         ]
       }
+      v_stock_lots: {
+        Row: {
+          code: string | null
+          cost_per_lb: number | null
+          description: string | null
+          draw_rank: number | null
+          kind: string | null
+          lbs_left: number | null
+          number: string | null
+          product_id: string | null
+          stock_date: string | null
+          stock_id: string | null
+          value: number | null
+          vendor: string | null
+        }
+        Relationships: []
+      }
       v_stock_on_hand: {
         Row: {
           active: boolean | null

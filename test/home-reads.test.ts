@@ -6,6 +6,7 @@ import { listOpenAlerts } from "../src/lib/alerts.js";
 import {
   getStockValue,
   getTodaySales,
+  listStockLots,
   listStockOnHand,
   listTodayBatches,
   listTodayReceipts,
@@ -32,6 +33,7 @@ const RELATIONS_AND_READS: ReadonlyArray<[relation: string, read: (client: Typed
   ["production_batches", (client) => listTodayBatches(client, TODAY)],
   ["v_sale_summary", (client) => listTodaySales(client, TODAY)],
   ["v_alerts", (client) => listOpenAlerts(client)],
+  ["v_stock_lots", (client) => listStockLots(client)],
 ];
 
 async function restoreAll(): Promise<void> {
@@ -80,6 +82,7 @@ const READS = [
   "listTodayBatches",
   "listTodaySales",
   "listStockOnHand",
+  "listStockLots",
 ] as const;
 const BANNED = [/catch/i, /allSettled/, /\.then\(/, /use\(/];
 
@@ -166,7 +169,7 @@ function pageProblems(text: string): string[] {
     }
   }
   if (JSON.stringify([...names].sort()) !== JSON.stringify([...READS].sort())) {
-    problems.push("the elements are not the seven reads, once each");
+    problems.push("the elements are not the eight reads, once each");
   }
 
   // No read is called anywhere but as an element, and no other call awaits.
@@ -208,13 +211,13 @@ function partProblems(text: string): string[] {
   return problems;
 }
 
-const IMPORTED = `import { getTodaySales, getStockValue, listTodayReceipts, listTodayBatches, listTodaySales, listStockOnHand } from "../lib/home";
+const IMPORTED = `import { getTodaySales, getStockValue, listTodayReceipts, listTodayBatches, listTodaySales, listStockOnHand, listStockLots } from "../lib/home";
 import { listOpenAlerts } from "../lib/alerts";`;
 const GOOD = `${IMPORTED}
 export default async function P() {
-  const [a, b, c, d, e, f, g] = await Promise.all([
+  const [a, b, c, d, e, f, g, h] = await Promise.all([
     getTodaySales(s, t), getStockValue(s), listOpenAlerts(s), listTodayReceipts(s, t),
-    listTodayBatches(s, t), listTodaySales(s, t), listStockOnHand(s),
+    listTodayBatches(s, t), listTodaySales(s, t), listStockOnHand(s), listStockLots(s),
   ]);
 }`;
 
@@ -229,7 +232,7 @@ const BAD_PAGES: ReadonlyArray<[what: string, page: string, problems: string[]]>
     ["the Promise.all does not take one array literal"],
   ],
   ["lists an element that is not a call", GOOD.replace("listStockOnHand(s),", "listStockOnHand(s), other,"), ["an element is not a bare call of a read: other"]],
-  ["lists one read twice and leaves another out", GOOD.replace("listStockOnHand(s)", "getStockValue(s)"), ["the elements are not the seven reads, once each"]],
+  ["lists one read twice and leaves another out", GOOD.replace("listStockOnHand(s)", "getStockValue(s)"), ["the elements are not the eight reads, once each"]],
   [
     "calls a read outside the elements",
     GOOD.replace("const [a", "getTodaySales(s, t); const [a"),
@@ -245,7 +248,7 @@ const BAD_PAGES: ReadonlyArray<[what: string, page: string, problems: string[]]>
     GOOD.replace("getStockValue(s)", "keep(getStockValue(s))"),
     [
       "an element is not a bare call of a read: keep(getStockValue(s))",
-      "the elements are not the seven reads, once each",
+      "the elements are not the eight reads, once each",
       "getStockValue is called outside the Promise.all elements",
     ],
   ],
@@ -254,18 +257,18 @@ const BAD_PAGES: ReadonlyArray<[what: string, page: string, problems: string[]]>
     GOOD.replace("listStockOnHand(s)", "listStockOnHand(s).x"),
     [
       "an element is not a bare call of a read: listStockOnHand(s).x",
-      "the elements are not the seven reads, once each",
+      "the elements are not the eight reads, once each",
       "listStockOnHand is called outside the Promise.all elements",
     ],
   ],
   [
     "imports a read from another module",
-    GOOD.replace(", listStockOnHand }", " }") + '\nimport { listStockOnHand } from "./wrapped";',
+    GOOD.replace(", listStockOnHand,", ",") + '\nimport { listStockOnHand } from "./wrapped";',
     ["listStockOnHand is not bound by an unaliased import from ../lib/home or ../lib/alerts"],
   ],
   [
     "imports a read under another name",
-    GOOD.replace("listStockOnHand }", "keep as listStockOnHand }"),
+    GOOD.replace("listStockOnHand,", "keep as listStockOnHand,"),
     ["listStockOnHand is not bound by an unaliased import from ../lib/home or ../lib/alerts"],
   ],
   [
@@ -275,22 +278,22 @@ const BAD_PAGES: ReadonlyArray<[what: string, page: string, problems: string[]]>
   ],
   [
     "runs the Promise.all in a function nested in the default export",
-    GOOD.replace("const [a, b, c, d, e, f, g] = await Promise.all([", "const run = async () => await Promise.all(["),
+    GOOD.replace("const [a, b, c, d, e, f, g, h] = await Promise.all([", "const run = async () => await Promise.all(["),
     ["the Promise.all is not inside the default-exported page function"],
   ],
 ];
 
-it("AC-0036: the checker passes a page of seven bare calls imported from src/lib in the default-exported function", () => {
+it("AC-0013 and AC-0036: the checker passes a page of eight bare calls imported from src/lib in the default-exported function", () => {
   expect(pageProblems(GOOD)).toEqual([]);
 });
 
 for (const [what, page, problems] of BAD_PAGES) {
-  it(`AC-0036: the checker rejects a page that ${what}, and only for that`, () => {
+  it(`AC-0013 and AC-0036: the checker rejects a page that ${what}, and only for that`, () => {
     expect(pageProblems(page)).toEqual(problems);
   });
 }
 
-it("AC-0036: src/app/page.tsx awaits the seven reads in one Promise.all of bare calls and holds no handler text", () => {
+it("AC-0013 and AC-0036: src/app/page.tsx awaits the eight reads in one Promise.all of bare calls and holds no handler text", () => {
   const page = readFileSync(join(ROOT, "src", "app", "page.tsx"), "utf8");
   expect(pageProblems(page)).toEqual([]);
 });
