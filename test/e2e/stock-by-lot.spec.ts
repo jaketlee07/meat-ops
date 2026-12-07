@@ -299,7 +299,9 @@ const TEXT_SPACING = `* { line-height: 1.5 !important; letter-spacing: 0.12em !i
 p { margin-bottom: 2em !important; }`;
 
 test.describe("text spacing", () => {
-  test("WCAG 1.4.12: with text spacing raised, each value in the table look stays inside its own cell", async ({ page }) => {
+  test("WCAG 1.4.12: with text spacing raised, each value in the table look stays inside its own cell, no figure split", async ({
+    page,
+  }) => {
     await receive(RAW_TOM_ID, 1800000, 1.68);
     await receive(RAW_TOM_ID, "1234567.891", 1.68);
     await receive(RAW_TOM_ID, 500, 1.8);
@@ -310,20 +312,41 @@ test.describe("text spacing", () => {
     await expect(stockByLot(page).locator("h3 + div").first()).toBeVisible();
     await page.addStyleTag({ content: TEXT_SPACING });
     await setLook(page, 1280, 16);
-    const outside = await stockByLot(page)
+    // Per value: its text, whether all of it lies inside the value's own cell, and any run of figures (digits
+    // with their $, commas, and point) that a line break splits, which would misread as two numbers.
+    const found = await stockByLot(page)
       .locator("dl dd")
       .evaluateAll((values) =>
-        values.flatMap((value) => {
+        values.map((value) => {
           const box = value.getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(value);
           const rects = [...range.getClientRects()];
-          const left = Math.min(...rects.map((rect) => rect.left));
-          const right = Math.max(...rects.map((rect) => rect.right));
-          return left < box.left - 0.5 || right > box.right + 0.5 ? [(value.textContent ?? "").trim()] : [];
+          const text = value.firstChild;
+          const split: string[] = [];
+          if (text instanceof Text) {
+            for (const figure of text.data.matchAll(/[$\d][$\d.,]*\d/g)) {
+              const part = document.createRange();
+              part.setStart(text, figure.index);
+              part.setEnd(text, figure.index + figure[0].length);
+              if (new Set([...part.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) split.push(figure[0]);
+            }
+          }
+          return {
+            text: (value.textContent ?? "").trim(),
+            inside:
+              text instanceof Text &&
+              rects.length > 0 &&
+              Math.min(...rects.map((rect) => rect.left)) >= box.left - 0.5 &&
+              Math.max(...rects.map((rect) => rect.right)) <= box.right + 0.5,
+            split,
+          };
         }),
       );
-    expect(outside).toEqual([]);
+    // Two raw lines of six values (the first lot is used up) and one finished line of five.
+    expect(found.length, "values measured").toBe(17);
+    expect(found.filter((one) => !one.inside).map((one) => one.text), "values past their cell").toEqual([]);
+    expect(found.flatMap((one) => one.split), "figures split across lines").toEqual([]);
   });
 });
 

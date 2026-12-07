@@ -101,3 +101,13 @@ Each Durable Outputs row, read against the migration and the code:
   - Adversarial 3, fixed. `design.md` now names `test/stock-lots.test.ts` (including the 1,001-lot read and the 600-row stand-in), `test/e2e/stock-by-lot.spec.ts`, `test/home-reads.test.ts`, and `20261207031959_crew_labor.sql` for `produce_batch`.
   - Frontend 1, settled by measurement, then fixed. A new browser test, "WCAG 1.4.12: with text spacing raised, each value in the table look stays inside its own cell", runs on the live route at 1280 px with 16 px text. It first proves the table look is showing, then adds the 1.4.12 overrides. On the code before the fix it failed: `L-20261206-5e7537`, `1,234,567.891 lbs`, `$2,074,074.06`, and `L-20261206-c9aeb8` ran past their cells. In the table look, `VALUE` now adds `stock-table:whitespace-normal stock-table:break-words`. `E2E_PORT=3200 npm run test:e2e -- test/e2e/stock-by-lot.spec.ts test/e2e/home.spec.ts`: 42 passed, the AC-0021 one-line check at default spacing included.
   - Frontend 2, refuted, so no change.
+
+## Code review round 2 (post-gates, delta `cc283f0..6c7b400`, 2026-12-06)
+
+- Raw reports, saved verbatim and valid, as `2-post-gates-*-raw.md`: adversarial-reviewer 1 Nit, quality-engineer 1 Nit, frontend-reviewer 1 Concern. Each was checked against the files and accepted, so none needed adjudication.
+- `E2E_PORT=3200 npm test` at 6c7b400, after the folder check: pass. Vitest 1,172 tests in 61 files, then the browser suite 1,296 tests (14.0 min). The whole run took 898 s.
+- Dispositions:
+  - Adversarial 1, fixed. `design.md` quoted SQL that `test/stock-lots.test.ts` does not hold. It now describes `lbsDisagreements()` and `valueAgreement()` as the test writes them.
+  - Quality 1, fixed. The text-spacing test now requires exactly 17 measured values: two raw lines of six and one finished line of five. A value with no text box counts as outside its cell.
+  - Frontend 1, fixed. Under text spacing, `stock-table:break-words` split `$2,074,074.06` between digits in the 7.5rem Value track. The Value track is now `minmax(8rem,1fr)` in both templates. The raw template's fixed minimums now come to 56.5rem with gaps and padding, under the 57rem switch. The test also fails when a line break splits a run of figures.
+  - With the Value track set back to 7.5rem, the stronger test failed: "figures split across lines", `$2,074,074.06`. With 8rem, `test/e2e/stock-by-lot.spec.ts` plus `test/e2e/home.spec.ts` passed, 42 tests.

@@ -11,8 +11,8 @@ const NOTHING = "No lot holds stock.";
 // template: the "Used next" column, then the line's values. A raw group has a Vendor and a Received column;
 // a finished group has a Produced column. Otherwise each line is a card of label and value rows.
 const COLUMNS = {
-  raw: "stock-table:grid-cols-[6.5rem_minmax(9rem,1.2fr)_minmax(6rem,2fr)_6.5rem_minmax(8.5rem,1fr)_6rem_minmax(7.5rem,1fr)]",
-  finished: "stock-table:grid-cols-[6.5rem_minmax(9rem,1.2fr)_6.5rem_minmax(8.5rem,1fr)_6rem_minmax(7.5rem,1fr)]",
+  raw: "stock-table:grid-cols-[6.5rem_minmax(9rem,1.2fr)_minmax(6rem,2fr)_6.5rem_minmax(8.5rem,1fr)_6rem_minmax(8rem,1fr)]",
+  finished: "stock-table:grid-cols-[6.5rem_minmax(9rem,1.2fr)_6.5rem_minmax(8.5rem,1fr)_6rem_minmax(8rem,1fr)]",
 } as const;
 const SPAN = { raw: "stock-table:col-span-6", finished: "stock-table:col-span-5" } as const;
 const ROW = "stock-table:grid stock-table:items-center stock-table:gap-x-3 stock-table:px-3";
