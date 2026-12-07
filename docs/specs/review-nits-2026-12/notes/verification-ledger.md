@@ -156,3 +156,42 @@ Observations from shaping and the build. The spec and plan hold the contract; th
 - Threshold measurement (a temporary probe spec, deleted; widths of the wrapper inside the card): 1280 px at 16 px text 654 px = 40.875 rem, two columns of 315 px; at 17 px 632.5 px = 37.206 rem; 18 px 33.944 rem; 20 px 28.400 rem; 24 px 20.083 rem; 32 px 9.688 rem, single column; 1024 px at 16 px 21.125 rem, single column; 1440 px at 16 px 50.875 rem, two columns of 395 px. The narrowest width that gives two columns at 1280 px with 16 px text is 40.875 rem; the code uses 39 rem, 1.875 rem under it, so a 17 px scrollbar (about 1.06 rem) keeps two columns.
 - Green, after the changes (`--repeat-each=2` on the five tests): 12 passed (10 tests, 2 setup), 14.9 s; `npm run typecheck` passed.
 - Final targeted run, after my last change: `npm run test:e2e -- test/e2e/review-nits.spec.ts test/e2e/look-floor-pages.spec.ts test/e2e/look-polish-tables.spec.ts test/e2e/menu.spec.ts test/e2e/production.spec.ts test/e2e/receiving.spec.ts`: 319 passed, 4.0 m.
+
+### Rebase onto main 13fc454 (2026-12-07)
+
+- PRs #79 (`lot-locations`) and #80 (the `stock-reports` close-out) merged while the build ran; the coordinating session asked for a rebase before the final full run. The branch's commits were rebased from 034ab13 onto `origin/main` 13fc454 after T4, before T5 to T7, with no conflict. Of the files this branch changes, main had changed none; `docs/architecture/overview.md` changed on main, and T9 edits it after the rebase. AC-0031's list is read against the new base.
+- Guarded stack A reset from the rebased folder (folder check clean, `supabase db reset` finished, the two new `lot-locations` migrations applied), then `npm run gen:types`: `src/lib/database.types.ts` unchanged. `npm run typecheck` passed.
+
+### T5: the parent mark (AC-0012 to AC-0016)
+
+- Tests are in `test/e2e/review-nits.spec.ts`, group "the parent mark" (the invoice page is seeded with one sale of 100 lb; /reports uses 2026-12-01 to 2026-12-06 and, for AC-0013, the reversed period). AC-0016 runs once per side menu page (10 tests).
+- On the base, 2026-12-07 (`npm run test:e2e -- test/e2e/review-nits.spec.ts -g "AC-0012|AC-0013|AC-0014|AC-0015|AC-0016"`), 3 failed, 13 passed:
+  - AC-0012: red (listed as failed; the value was not `true`).
+  - AC-0013: red. `Expected: "true"`, `Received: "page"` on the Today link's `aria-current`.
+  - AC-0014 and AC-0015: green on the base.
+  - AC-0016: green on the base for the nine pages other than /alerts. On /alerts the first draft failed at `#alerts-link` carrying `aria-current="page"`: that is the top bar's own link on its own page and AC-0016 names only the Primary navigations, so the helper skips the top bar check for AC-0016. After that edit all ten were green on the base.
+- With the pages passing the new prop and the classes and selector unchanged: AC-0014 red (`Sales on the invoice page, side menu, 1280 px`, expected and received style objects differed) and AC-0015 red (`expect(locator).toBeFocused() failed`, `Received: inactive`, on the invoice page). AC-0013 also failed at that run on a test-side count of two `alert` roles in the refusal state; the test now checks the refusal text instead.
+- What changed:
+  - `src/app/page-header.tsx`: `PageShell` takes optional `currentIsSection` (default false); `PrimaryNav` sets `aria-current="true"` on the `current` link when it is set and `"page"` otherwise; the link classes use `aria-[current]:` in place of `aria-[current=page]:`.
+  - `src/app/sales/[saleId]/invoice/page.tsx` and `src/app/reports/page.tsx` pass `currentIsSection`.
+  - `src/app/phone-menu.tsx`: the widening handler focuses `aside nav[aria-label="Primary"] a[aria-current]`.
+  - `test/e2e/reports.spec.ts`: the two AC-0021 tests are relabelled `review-nits-2026-12 AC-0013; stock-reports AC-0022, AC-0040, AC-0041, AC-0024` and `review-nits-2026-12 AC-0013; stock-reports AC-0018, AC-0030, AC-0043, AC-0022, AC-0040`; the one assertion line that read `[aria-current="page"]` reads `[aria-current="true"]`. Nothing else in them changed.
+- Green, after the changes: `npm run test:e2e -- test/e2e/review-nits.spec.ts test/e2e/reports.spec.ts test/e2e/shell.spec.ts test/e2e/alerts.spec.ts test/e2e/ask.spec.ts test/e2e/home.spec.ts test/e2e/invoices.spec.ts test/e2e/menu.spec.ts test/e2e/pricing.spec.ts test/e2e/production.spec.ts test/e2e/sales.spec.ts`: 624 passed, 9.1 m.
+
+### T6: page titles and the installed name (AC-0017, AC-0018, AC-0040)
+
+- Tests are in `test/e2e/review-nits.spec.ts`, group "titles and the installed name". AC-0017 and AC-0040 visit the ten side menu pages, `/reports`, the invoice page (one seeded sale), `/sign-in` in a signed-out context, and `/receiving` in a non-operator context (the not-allowed view); AC-0017 then follows the side menu's Production link from `/receiving` at 1280 px. AC-0018 revokes the Today read with `revokeDailySalesRead` and restores it in a `finally`. A title counts as one when `document.querySelectorAll("title")` has length 1.
+- On the base, 2026-12-07 (`npm run test:e2e -- test/e2e/review-nits.spec.ts -g "AC-0017|AC-0018|AC-0040"`), 3 failed:
+  - AC-0017: red at `/`: `Expected: "Today - Meat Ops"`, `Received: "Meat Ops"`.
+  - AC-0018: red: `Expected: "Today - Meat Ops"`, `Received: "Meat Ops"`.
+  - AC-0040: red at `/`: `expect(locator).toHaveCount(expected) failed`, Expected 1, Received 0.
+- What changed:
+  - `src/app/page-header.tsx`: `PageShell` renders `<title>{title} - Meat Ops</title>`.
+  - `src/app/page-error.tsx`: renders `<title>{heading} - Meat Ops</title>`.
+  - `src/app/not-allowed.tsx`: renders `<title>Not allowed - Meat Ops</title>`.
+  - `src/app/sign-in/page.tsx`: renders `<title>Sign in - Meat Ops</title>`.
+  - `src/app/layout.tsx`: `metadata` loses `title`, keeps `icons`, gains `appleWebApp: { title: "Meat Ops" }`. Read in `node_modules/next/dist/lib/metadata/metadata-elements.js`: with `title` alone that option renders only the `apple-mobile-web-app-title` meta (the `mobile-web-app-capable` meta needs `capable`).
+  - `src/app/page.tsx` is unchanged (AC-0031); Today gets its title through the shell.
+- The kill condition did not fire: every page showed exactly one `title` element.
+- Green, after the changes: the three tests passed (`-g "AC-0017|AC-0018|AC-0040"`: 5 passed incl. 2 setup, 13.4 s).
+- Final targeted run, after my last change: `npm run test:e2e -- test/e2e/review-nits.spec.ts test/e2e/auth.spec.ts test/e2e/shell.spec.ts test/e2e/hosting.spec.ts test/e2e/adjust.spec.ts test/e2e/alerts.spec.ts test/e2e/ask.spec.ts test/e2e/home.spec.ts test/e2e/correct.spec.ts test/e2e/invoices.spec.ts test/e2e/menu.spec.ts test/e2e/pricing.spec.ts test/e2e/production.spec.ts test/e2e/trace.spec.ts test/e2e/sale-invoice.spec.ts test/e2e/reports.spec.ts test/e2e/sales.spec.ts test/e2e/reverse.spec.ts` (every spec that imports `NON_OPERATOR_STATE`, plus `hosting.spec.ts`): 806 passed, 13.0 m. `npm run typecheck` passed.
