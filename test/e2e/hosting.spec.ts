@@ -174,12 +174,15 @@ test.describe("a sign-in posted with the hosted name as Host", () => {
     // The control: the same capture replayed with the hosted Origin does create a
     // session, so a replay that fails for another reason turns this test red.
     const beforeControl = await operatorSessionCount();
-    await replaySignIn(base, captured, `https://${HOSTED}`);
+    const control = await replaySignIn(base, captured, `https://${HOSTED}`);
+    expect(headerValues(control, "x-action-redirect"), "the control replay's redirect header").not.toEqual([]);
     expect(await operatorSessionCount(), "operator sessions after the control replay").toBe(beforeControl + 1);
 
     for (const origin of ["https://rebind.example", `https://sub.${HOSTED}`]) {
       const before = await operatorSessionCount();
-      await replaySignIn(base, captured, origin);
+      const reply = await replaySignIn(base, captured, origin);
+      expect(reply.status, `status for a sign-in with Origin ${origin}`).toBe(500);
+      expect(headerValues(reply, "x-action-redirect"), `redirect header for a sign-in with Origin ${origin}`).toEqual([]);
       expect(await operatorSessionCount(), `operator sessions after a sign-in with Origin ${origin}`).toBe(before);
     }
   });

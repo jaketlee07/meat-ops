@@ -195,3 +195,30 @@ Observations from shaping and the build. The spec and plan hold the contract; th
 - The kill condition did not fire: every page showed exactly one `title` element.
 - Green, after the changes: the three tests passed (`-g "AC-0017|AC-0018|AC-0040"`: 5 passed incl. 2 setup, 13.4 s).
 - Final targeted run, after my last change: `npm run test:e2e -- test/e2e/review-nits.spec.ts test/e2e/auth.spec.ts test/e2e/shell.spec.ts test/e2e/hosting.spec.ts test/e2e/adjust.spec.ts test/e2e/alerts.spec.ts test/e2e/ask.spec.ts test/e2e/home.spec.ts test/e2e/correct.spec.ts test/e2e/invoices.spec.ts test/e2e/menu.spec.ts test/e2e/pricing.spec.ts test/e2e/production.spec.ts test/e2e/trace.spec.ts test/e2e/sale-invoice.spec.ts test/e2e/reports.spec.ts test/e2e/sales.spec.ts test/e2e/reverse.spec.ts` (every spec that imports `NON_OPERATOR_STATE`, plus `hosting.spec.ts`): 806 passed, 13.0 m. `npm run typecheck` passed.
+
+### T7: test strength (AC-0019 to AC-0024)
+
+All runs 2026-12-07. Each fault was alone in the working tree and undone before the next run (`git diff` then showed no change to `src/app/menu/menu-list.tsx` beyond T4, `next.config.ts`, `src/app/ask/ask-question.ts`, or `test/network.ts`).
+
+- AC-0019 (`test/e2e/look-polish-tables.spec.ts`, `switchParts`): the knob's top is now `top` + `margin-top` + the vertical translate + the transform's vertical part (`m42`), and a computed `translate` percentage resolves against the knob's own width (horizontal) or height (vertical).
+  - Base knob: `npm run test:e2e -- test/e2e/look-polish-tables.spec.ts -g "switch"`: 6 passed (2 setup), 14.4 s.
+  - Red fault (`before:translate-y-[20px]` added to the knob classes): "Menu's switch keeps its knob inside its track..." failed with `Error: off: knob not past the bottom edge`, `Expected: <= 40.5`, `Received: 56`; 5 passed, 1 failed.
+  - Green fault (`before:inset-y-0 ... before:my-auto` replaced by `before:top-1/2 ... before:-translate-y-1/2`): 6 passed, 13.4 s.
+  - Classes restored to T4's state.
+- AC-0020 (`test/e2e/review-nits.spec.ts`, group "Today after a refused read"): with `revokeDailySalesRead`, `/` shows the heading Today and Try again with no "Sales and stock value" section; after `restoreDailySalesRead` (in a `finally`), pressing Try again shows the section and no Try again button. `-g "AC-0020"`: 3 passed (2 setup), 8.4 s. No code change, so no red run (the plan asks for none here).
+- AC-0021 (`test/e2e/home.spec.ts`): the test now builds the expected title from the yield batch's number and checks the list's titles equal `["Unusual yield: batch <number>"]`, in place of the second count.
+  - Base fixture, changed test: passed (3 passed incl. 2 setup), 7.8 s.
+  - Red fixture (RAW-BEEF and a 1,800 lb draw leave a low-stock alert open, the margin and yield alerts dismissed): `Error: expect(received).toEqual(expected)`, `- "Unusual yield: batch B-20261207-e43f3e"`, `+ "Low stock: RAW-BEEF Beef Trim (raw)"`; 1 failed.
+  - The base's version of the test (`git show HEAD:test/e2e/home.spec.ts`) with that same fixture: 3 passed, 10.3 s.
+  - Fixture edit undone; the file holds only the title check change.
+- AC-0022 (`test/e2e/hosting.spec.ts`, the AC-0014 test): the control replay's reply must carry an `x-action-redirect` header; each foreign-Origin reply must have status 500 and no `x-action-redirect` header, all before the session counts.
+  - Base: `-g "AC-0014"`: 3 passed, 8.3 s.
+  - Red fault (`allowedOrigins: ["rebind.example", "sub.meat-ops.example"]` in `next.config.ts`, rebuilt by the run): `Error: status for a sign-in with Origin https://rebind.example`, `Expected: 500`, `Received: 200`.
+  - `next.config.ts` restored, rerun: 3 passed, 9.3 s.
+- AC-0023 (`test/ask-actions.test.ts`): the AC-0080 test counts the throwing read and expects exactly one, and `calls` stays `none`. Passes on the base: 21 passed.
+  - Red fault (`decideLookup` retries the read once in a catch): `AssertionError: reads that threw: expected 2 to be 1`; 1 failed, 20 passed.
+  - Restored: 21 passed.
+- AC-0024 (`test/network.test.ts`): two new tests, `review-nits-2026-12 AC-0024: refuses a program lookup with a later pair labelled other than ftxt` and `... with a later pair whose path is not absolute`. On the base: 41 passed.
+  - Red fault (`executableOf` loops over the first pair only): both new tests failed, 39 passed.
+  - Restored: 41 passed.
+- Final green runs, after the last change: `npm run typecheck` passed; `npx vitest run test/ask-actions.test.ts test/network.test.ts`: 62 passed, 1.5 s; `npm run test:e2e -- test/e2e/look-polish-tables.spec.ts test/e2e/review-nits.spec.ts test/e2e/home.spec.ts test/e2e/hosting.spec.ts`: 145 passed, 2.0 m.

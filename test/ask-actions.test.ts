@@ -347,8 +347,10 @@ it("AC-0082: a lookup whose read finds nothing says ask again", async () => {
 
 it("AC-0080: a lookup whose read throws gives lookup-failed with the choice, logged as lookUpAnswer", async () => {
   const log = silence();
+  let reads = 0;
   const { deps, calls } = setup({
     readAnswer: async () => {
+      reads += 1;
       throw new Error("view failed");
     },
   });
@@ -358,6 +360,7 @@ it("AC-0080: a lookup whose read throws gives lookup-failed with the choice, log
     message: "The answer couldn't be looked up. Try again.",
   });
   expect(log.mock.calls).toEqual([["lookUpAnswer failed at before-write: view failed"]]);
+  expect(reads, "reads that threw").toBe(1);
   expect(calls).toEqual(none);
 });
 

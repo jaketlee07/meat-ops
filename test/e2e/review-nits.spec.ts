@@ -10,7 +10,7 @@ import {
   voidSaleCall,
 } from "../db";
 import { checkPageState } from "./a11y";
-import { restoreDailySalesRead, revokeDailySalesRead, setLook, TEXT_SIZES, WIDTHS } from "./home-page";
+import { restoreDailySalesRead, revokeDailySalesRead, section, setLook, TEXT_SIZES, WIDTHS } from "./home-page";
 import { box } from "./look-checks";
 import { addFinished, cardFor, setListPrice } from "./menu-page";
 import { REFUSED } from "./reports-page";
@@ -689,5 +689,24 @@ test.describe("titles and the installed name", () => {
       await expect(metas, what).toHaveCount(1);
       await expect(metas, what).toHaveAttribute("content", "Meat Ops");
     });
+  });
+});
+
+test.describe("Today after a refused read", () => {
+  test("AC-0020: with the daily sales read refused Today shows its error view, and Try again shows Today once the read is back", async ({
+    page,
+  }) => {
+    await revokeDailySalesRead();
+    try {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
+      await expect(section(page, "Sales and stock value")).toHaveCount(0);
+    } finally {
+      await restoreDailySalesRead();
+    }
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(section(page, "Sales and stock value")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
   });
 });

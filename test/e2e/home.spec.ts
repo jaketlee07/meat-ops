@@ -181,14 +181,15 @@ test.describe("the Open alerts section for assistive technology and for a failed
 
   test("an open alert that is not urgent is listed with no urgent-alert line", async ({ page }) => {
     await marginCase();
-    await yieldBatch();
+    const batchId = await yieldBatch();
     await watch();
     const margin = await alertIdOf("margin_below_target");
     expect((await callAsOperator({ fn: "dismiss_alert", args: { p_alert_id: margin } })).ok).toBe(true);
     await openToday(page);
     const alerts = section(page, "Open alerts");
     await expect(alerts.getByRole("listitem")).toHaveCount(1);
-    expect((await alertTitlesShown(page)).length).toBe(1);
+    const [batch] = await query<{ batch_number: string }>("select batch_number from production_batches where id = $1", [batchId]);
+    expect(await alertTitlesShown(page)).toEqual([`Unusual yield: batch ${batch?.batch_number}`]);
     await expect(alerts.getByText(/urgent alert/)).toHaveCount(0);
   });
 
