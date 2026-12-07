@@ -124,3 +124,50 @@ Each SQL batch ran through the Supabase MCP connection's `execute_sql`; ids are 
 - The developer chose on 2026-10-21 that a migration merged to `main` reaches the hosted project before the app points at it or any real data goes in.
 - Corrections to the plan (kept here because the plan is locked): the overview's "Re-check after a push" set replaces T6 Approach's "the T5 checks run again", and the Design's AC-0012 privilege list gains `MAINTAIN`, as the second AC-0012 read above shows.
 - Correction to the spec's Assumptions (kept here because the spec is locked): on stack A the browser suite reorders the grant lines of four objects, not three: `production_batch_lots`, `receipt_corrections`, `sale_items`, and `v_sale_summary`.
+
+## Re-check after the 2026-12-07 push
+
+The overview's "Re-check after a push" ran for the nine migrations merged after `20261021005125_pricing_view_once.sql`. Times are America/Chicago (CST) on 2026-12-07 unless marked. The queries are the ones under "Queries behind the checks", except where an entry gives another form.
+
+### Base and approvals
+
+- The work ran in a clean worktree with no unmerged file: detached at `8c3c631` for the stack A reference, and at `ea837c5` for the link, dry run, push, and dump. `git diff --quiet` shows `supabase/` is identical at `8c3c631`, `ea837c5`, and `1cdaaf0`, so all three hold the same 24 migration files.
+- The developer's go for the CLI login role came through the coordinating session before `supabase link`. The agent's permission settings refused the hosted CLI commands, so the developer ran `supabase link`, the dry run, the push, the hosted dump, and `supabase unlink` in the agent's terminal.
+- The developer saw the dry run's list and approved the push in chat, before the two preflight reads below.
+- The Realtime slot fix on stack A was approved for this run through the coordinating session.
+
+### Lag check
+
+- From 14:19 to about 15:28, each try of the AC-0005 query failed with "Database is possibly not accessible at the moment".
+- 15:29:54: it answered with 15 versions, the leading versions of the first 15 files, `0001` through `20261021005125`, and no version that no file has. The nine files not applied were `20261110031106_home_figures.sql`, `20261207031958_labor_rate.sql`, `20261207031959_crew_labor.sql`, `20261207044052_stock_lots.sql`, `20261207044510_sale_invoice.sql`, `20261207064920_raw_cost_report.sql`, `20261207080951_lot_moves.sql`, `20261207081358_location_stock.sql`, and `20261207190448_lot_location_at_entry.sql`.
+
+### The local reference
+
+- 14:51: the folder check listed no stack A folder. The slot fix took `pg_class` dead rows from 230,267 to 0, and the slot from 20,327 transactions behind to 5.
+- `supabase status -o env` exited 0. Its output stayed in a scratch file, and the two `.env` lines made from it matched the main folder's.
+- `npm test` passed at `8c3c631` on stack A: Vitest 72 files and 1,364 tests, then the browser suite's 1,434 tests, exit 0, 1,742 seconds.
+- `supabase migration list --local` shows exactly the 24 versions of the files.
+- The local dump (`supabase db dump --local -s public,private`) is 3,974 lines, sha256 `717d6b48ffbe3a652f643e740f6bfcf9dcf07bcba1d1c2ea1fb6b3a78d9383df`. The object lists from stack A hold 34 tables and views, 4 sequences, and 23 functions in `public`.
+
+### Link, dry run, and push
+
+- 15:30:07: the one hosted role whose name starts with `cli_login`, `cli_login_postgres`, could not sign in; its `rolvaliduntil` was 19:05:02 UTC on 2026-10-21.
+- About 15:47: `supabase link` finished. It did not renew the role: at 15:47:44 it still could not sign in.
+- About 16:12: `supabase db push --dry-run` printed "Initialising login role..." and listed exactly the nine files above, in file order. At 16:12:15 the role was valid until 16:17:08.
+- 16:30:30, the only hosted commands between the approval and the push, both read-only: the history still held the same 15 versions; the 18 tables in `public` held 0 rows each (a `query_to_xml` count per table), `auth.users` held 1 user, and `private.operators` held 0 rows.
+- `supabase db push --yes` applied the nine files in order and finished. The hosted dump followed, then `supabase unlink`.
+
+### Checks
+
+- AC-0006: the hosted dump (`supabase db dump -s public,private`, 4,012 lines, sha256 `8bfe83e485b4d622f590be8e9d97551b3dac5375e297ce958d73013a3f8c6aaa`) has 533 paragraphs; the local reference has 530. The plan's comparison removed the 3 hosted paragraphs that contain `rls_auto_enable` and printed `530 533 3 True`.
+- The CLI made the hosted dump with its `postgres:17.11.0.003` image. The rollout's dump on 2026-10-21 used `postgres:17.6.1.141`.
+- AC-0016, 16:35:00: `supabase/.temp/` held only `cli-latest`, and a fixed-string search for the project reference matched no file.
+- AC-0005, 16:35:14: 24 versions, the same set as the 24 file versions.
+- AC-0007 and AC-0018, 16:35:15: no function named `reset_test_data` in any schema; `anon` and `authenticated` are not superusers, do not bypass row level security, and are members of no role.
+- AC-0021: the hosted `public` schema lists 34 tables and views, 4 sequences, and 24 functions. With `rls_auto_enable()` removed, the 61 names equal the 61 that stack A listed.
+- AC-0012, 16:35:16, the second form: of the 38 tables, views, and sequences in `public`, none grants `anon` any privilege, and no access-list entry names `anon`; of the 24 functions it may execute only `rls_auto_enable()`; it has no `USAGE` on schema `private`.
+- AC-0015: the 23 call texts built from the hosted catalog have the same md5 as stack A's, and the made-up `sub` is not in `private.operators`. Each call ran in its own batch as `begin; set transaction read only; set local role authenticated; set local request.jwt.claims = '...'; select public.<name>(<values>); rollback;`, so a call that was wrongly allowed would still leave no row. All 23 failed with `42501` "<name>: not allowed (caller is not an operator)": the 20 that T5 lists, then `move_lot`, `raw_cost_report`, and `set_labor_rate`. Twenty raised it from `private.assert_caller`; `check_operator`, `price_what_if`, and `raw_cost_report` raised it from their own operator check.
+- AC-0019: not run. The allowlist is empty: `private.operators` held 0 rows at 16:30:30, before the push, so there is no operator `sub` to call with. None of the nine files writes to `private.operators`. The cause is not known, and re-adding the developer's row waits for the developer's approval.
+- AC-0011, 16:36:40: for each of the 34 tables and views, the anon key's `GET` answered HTTP 401 with code `42501` and no rows. AC-0013: HTTP 400, code `0A000`. AC-0014: no field names, and the error "pg_graphql extension is not enabled."
+- Data API, 16:36:56: with the anon key, `POST /rest/v1/rpc/receive_lot`, `produce_batch`, and `confirm_import_draft`, each sent every argument of its new form with made-up ids, `p_location_id` included, each answered HTTP 401 with code `42501`. So the Data API serves the new signatures. A call with an unknown argument name, tried on stack A, answered 404 with `PGRST202`.
+- AC-0022, 16:38:34: `cli_login_postgres` has `rolcanlogin` true and a `rolvaliduntil` of 16:38:17, earlier than the read, so it can no longer sign in.
