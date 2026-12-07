@@ -1,7 +1,7 @@
 "use client";
 
-// Opens the browser's print dialog, where the owner prints the invoice or saves it
-// as a PDF. It is left out of the printout itself.
+// Opens the browser's print dialog, where the owner prints the invoice or the
+// report or saves it as a PDF. It is left out of the printout itself.
 export function PrintButton() {
   return (
     <button

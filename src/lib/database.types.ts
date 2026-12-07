@@ -1649,6 +1649,23 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      raw_cost_report: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          average_paid: number
+          code: string
+          description: string
+          highest_paid: number
+          highest_received: string
+          highest_vendor: string
+          lbs_received: number
+          lowest_paid: number
+          lowest_received: string
+          lowest_vendor: string
+          product_id: string
+          receipts: number
+        }[]
+      }
       receive_lot: {
         Args: {
           p_lot_number?: string

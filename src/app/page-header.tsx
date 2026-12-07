@@ -47,6 +47,7 @@ export async function PageShell({
   current,
   fullWidth = false,
   mainClassName = "",
+  banner = current !== "today",
   children,
 }: {
   title: string;
@@ -55,6 +56,9 @@ export async function PageShell({
   fullWidth?: boolean;
   // Extra classes for <main> itself, for a page that lays out its direct children as a grid.
   mainClassName?: string;
+  // Shows the urgent banner or the "Alerts couldn't be checked." line. Today lists the open alerts
+  // itself, so it shows neither; /reports, which the menu marks as Today, lists none and shows them.
+  banner?: boolean;
   children: ReactNode;
 }) {
   const watch = current === "alerts" ? null : await runWatch();
@@ -84,7 +88,7 @@ export async function PageShell({
           <div>
             <h1 className="hidden text-2xl font-bold desk:mb-4 desk:block">{title}</h1>
             {/* A status container that is in the page before a save fills it, so a banner a save raises is announced. */}
-            {watch && current !== "today" && (
+            {watch && banner && (
               <div role="status">
                 <UrgentBanner watch={watch} />
               </div>

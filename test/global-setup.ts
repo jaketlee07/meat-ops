@@ -87,6 +87,13 @@ export default async function setup(): Promise<void> {
       "select has_table_privilege('authenticated', 'public.lot_adjustments', 'select') as granted",
     );
     if (!adjustments.rows[0]?.granted) await pg.query("grant select on table public.lot_adjustments to authenticated");
+    // The same for the report call the stock-reports browser suite withdraws (AC-0032 and AC-0037).
+    const report = await pg.query<{ granted: boolean }>(
+      "select has_function_privilege('authenticated', 'public.raw_cost_report(date, date)', 'EXECUTE') as granted",
+    );
+    if (!report.rows[0]?.granted) {
+      await pg.query("grant execute on function public.raw_cost_report(date, date) to authenticated");
+    }
     await pg.query(
       "insert into private.operators(user_id) select unnest($1::uuid[]) on conflict (user_id) do nothing",
       [[operatorId, passwordOperatorId]],

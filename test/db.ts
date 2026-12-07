@@ -146,6 +146,7 @@ export type OperationName =
   | "set_list_price"
   | "set_labor_rate"
   | "price_what_if"
+  | "raw_cost_report"
   | "create_import_draft"
   | "confirm_import_draft"
   | "discard_import_draft"
@@ -202,6 +203,8 @@ const PARAM_TYPES: Record<string, string> = {
   p_crew_hours: "numeric",
   p_lot_number: "text",
   p_batch_number: "text",
+  p_from: "date",
+  p_to: "date",
 };
 
 export const receiveCall = (
@@ -467,12 +470,16 @@ export async function callAsNonOperator(call: OpCall): Promise<CallOutcome> {
 }
 
 // Several calls in one transaction as the operator (same-transaction ordering
-// cases). Commits when the callback returns, rolls back if it throws.
+// cases). Commits when the callback returns, rolls back if it throws. With
+// readOnly, the transaction is set read only before the callback runs, so
+// Postgres refuses any write a call attempts.
 export async function inOperatorTransaction<T>(
   fn: (call: (c: OpCall) => Promise<CallOutcome>) => Promise<T>,
+  opts: { readOnly?: boolean } = {},
 ): Promise<T> {
   const session = await openOperatorSession();
   try {
+    if (opts.readOnly) await session.client.query("set transaction read only");
     const result = await fn((c) => run(session, c));
     await session.client.query("commit");
     return result;
