@@ -282,8 +282,13 @@ export function voidButtonOf(page: Page, saleNumber: string): Locator {
 
 // What Tab reaches after the form on a page whose recent list holds these sale
 // numbers, in order: each sale's link, then its Void button when it has one.
-export function listControls(sales: Array<{ number: string; voidable: boolean }>): string[] {
-  return sales.flatMap(({ number, voidable }) => [`a ${number}`, ...(voidable ? ["button Void"] : [])]);
+// A sale with a customer has an Invoice link after its number (sale-invoice AC-0018).
+export function listControls(sales: Array<{ number: string; voidable: boolean; customer: boolean }>): string[] {
+  return sales.flatMap(({ number, voidable, customer }) => [
+    `a ${number}`,
+    ...(customer ? ["a Invoice"] : []),
+    ...(voidable ? ["button Void"] : []),
+  ]);
 }
 
 export const DIALOG_CONTROLS = ["button Cancel", "textarea reason", "button Void sale"];

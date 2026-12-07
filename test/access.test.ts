@@ -37,7 +37,7 @@ const env = resolveStackEnv();
 type Loose = SupabaseClient;
 const loose = (c: unknown): Loose => c as Loose;
 
-const MASTER_TABLES = ["vendors", "customers", "products", "fee_types", "product_fees"];
+const MASTER_TABLES = ["vendors", "customers", "products", "fee_types", "product_fees", "business_details"];
 const FIRST_COLUMN_FILTER_FALLBACK = "id";
 
 interface Relation {
@@ -185,6 +185,8 @@ function masterRow(table: string, suffix: string, refs: Refs): Record<string, un
       return { code: `p-${suffix}`, description: `Product ${suffix}`, kind: "raw" };
     case "product_fees":
       return { product_id: refs.productId, fee_type_id: refs.feeTypeId, amount_per_lb: 0.01 };
+    case "business_details":
+      return { business_name: `Business ${suffix}`, address: "1 Test Way\nTestville", phone: "555-0100" };
     default:
       throw new Error(`no master-data payload for ${table}`);
   }
@@ -196,16 +198,19 @@ const MASTER_UPDATE: Record<string, { col: string; value: unknown }> = {
   fee_types: { col: "name", value: "Fee renamed" },
   products: { col: "description", value: "Product renamed" },
   product_fees: { col: "amount_per_lb", value: 0.02 },
+  business_details: { col: "phone", value: "555-0101" },
 };
 
 // Insert then update one row in each master-data table as `c`, then read each
-// change back through pg.
+// change back through pg. business_details holds one record at most, so the
+// round empties it through pg before its insert.
 async function masterRound(c: Loose): Promise<void> {
   const suffix = randomUUID().slice(0, 8);
   const refs: Refs = { productId: PROD_502_ID, feeTypeId: "" };
-  const order = ["vendors", "customers", "fee_types", "products", "product_fees"];
+  const order = ["vendors", "customers", "fee_types", "products", "product_fees", "business_details"];
   expect([...order].sort()).toEqual([...MASTER_TABLES].sort());
   for (const table of order) {
+    if (table === "business_details") await query("delete from public.business_details");
     const ins = await c.from(table).insert(masterRow(table, suffix, refs)).select().single();
     expect(ins.error, `${table} insert`).toBeNull();
     const row = ins.data as Record<string, unknown>;

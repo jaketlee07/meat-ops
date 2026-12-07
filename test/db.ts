@@ -45,7 +45,7 @@ truncate
   sale_items, sales, customers,
   finished_goods, production_batch_lots, production_batches,
   lot_adjustments, receipt_corrections, lots, inventory_balances,
-  product_fees, products, fee_types, vendors,
+  product_fees, products, fee_types, vendors, business_details,
   private.list_price_changes, alerts, alert_digests, labor_rate
   restart identity cascade;
 
@@ -64,8 +64,11 @@ insert into fee_types(code, name, kind, sort_order) values
 insert into vendors(id, name) values
   ('${VENDOR_ID}', 'Reyes Meats');
 
-insert into customers(id, name) values
-  ('${CUSTOMER_ID}', 'Fulton Market Deli');
+insert into customers(id, name, payment_terms_days) values
+  ('${CUSTOMER_ID}', 'Fulton Market Deli', 30);
+
+insert into business_details(business_name, address, phone) values
+  ('Prairie Smokehouse', E'1200 Test Road\\nSpringfield, IL 62701', '555-0142');
 
 insert into products(id, code, description, species, kind) values
   ('${RAW_TOM_ID}', 'RAW-TOM', 'Turkey Drums TOM (raw)', 'Turkey', 'raw');

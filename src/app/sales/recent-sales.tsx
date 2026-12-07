@@ -38,7 +38,9 @@ const FIGURE_CELLS = [
   "sale-table:[&>dl>div:nth-child(1)>dd]:whitespace-nowrap sale-table:[&>dl>div:nth-child(1)>dd]:break-normal",
 ].join(" ");
 const COLUMN_NAMES = ["Sale date", "Customer", "Product", "Lbs", "Price per lb"];
-// The Void button or the "Voided" tag sits in the last column, across the sale's two lines.
+// The last column, across the sale's two lines, holds the Invoice link of a sale with a customer and
+// then the Void button or the "Voided" tag. The 5rem column is too narrow for both side by side, so they
+// stack, and a row with a customer is taller than a cash sale's.
 const ACTIONS = "sale-table:col-start-6 sale-table:row-start-1 sale-table:row-span-2 sale-table:justify-end";
 // The Void button is a quiet outlined button: ink on the surface with the field border, 44 px tall (the
 // global button rule), and px-3. It lives in the dialog component, so its look is set here, from the row.
@@ -49,22 +51,39 @@ const QUIET_BUTTONS =
 const MESSAGE_ROW =
   "sale-table:status-has-message:col-span-full sale-table:status-has-message:col-start-1 sale-table:status-has-message:row-start-auto sale-table:status-has-message:row-span-1 sale-table:status-has-message:justify-start sale-table:status-has-message:pb-2";
 
+// A sale with a customer has an invoice, voided or not; its link comes first in the actions column.
+function InvoiceLink({ sale }: { sale: SaleSummary }) {
+  if (sale.customerId === null) return null;
+  return (
+    <Link
+      href={`/sales/${sale.id}/invoice`}
+      className="inline-flex min-h-control min-w-control items-center rounded-control text-sm text-primary underline"
+    >
+      Invoice
+    </Link>
+  );
+}
+
 // The database's mark: a Void button on a sale that is not void, a "Voided" tag and the
-// reason on one that is.
+// reason on one that is. Each follows the sale's Invoice link, when it has one.
 function Status({ sale }: { sale: SaleSummary }) {
   if (sale.voidedAt !== null) {
     // The "Voided" tag sits in the actions column; the reason is its own quiet line, across the row below the figures.
     return (
       <>
-        <p className={`flex ${ACTIONS}`}>
-          <StatusTag tone="nocost">Voided</StatusTag>
-        </p>
+        <div className={`flex flex-wrap items-center gap-x-1.5 ${ACTIONS}`}>
+          <InvoiceLink sale={sale} />
+          <p>
+            <StatusTag tone="nocost">Voided</StatusTag>
+          </p>
+        </div>
         <p className={`${REASON_LINE} sale-table:col-span-full`}>{sale.voidReason ?? ""}</p>
       </>
     );
   }
   return (
     <div className={`flex flex-wrap items-start gap-x-1.5 ${QUIET_BUTTONS} ${ACTIONS} ${MESSAGE_ROW}`}>
+      <InvoiceLink sale={sale} />
       <VoidDialog
         saleId={sale.id}
         saleNumber={sale.saleNumber}

@@ -1,7 +1,7 @@
 # Plan: sale-invoice
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model, Write path, and Areas table in `docs/architecture/overview.md`. Analogous production work: `supabase/migrations/20261110031106_home_figures.sql` (caller-run views with revoke and grant) and `supabase/migrations/20261007182816_access_lockdown.sql` (master-data grants and operator policies); `src/app/sales/page.tsx` with `src/lib/sales.ts` (a page that settles the caller, then reads a view through the data layer). Their tests: `test/home-figures.test.ts`, `test/access.test.ts`, and `test/e2e/sales.spec.ts`. Named uncertainty: `src/` has no print styles yet, so the print rules have no precedent and their means are `implementation-discovered`.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -66,7 +66,7 @@ Owned by: T1, T2, T3, T4, T5, T6
 
 - An invoice is a read of one sale, not a saved record (AC-0010, AC-0011, AC-0012, AC-0013, AC-0015, AC-0016). It rests on the demo sending no real invoice, so nothing has to stay fixed once printed. Saved invoices now would cost two tables, a write function, and a void rule before the demo. The cost: renaming a customer or changing their terms changes what an older sale's invoice shows. The saved-invoices follow-on removes that before real use.
 - The page checks the sale before the business details (AC-0025, AC-0026), so an address with no invoice says so even when no details are set.
-- The print rules apply only on a page that holds an invoice (AC-0028, AC-0042, AC-0043). Means: `implementation-discovered`. Discovery predicate: a rule in `src/app/globals.css`, scoped to a page that holds the invoice, hides the shell's side menu, top bar, and title-and-banner block. Kill condition: if the scope cannot hold without a change to `src/app/page-header.tsx`, or a rule in `src/app/globals.css`, that another page shows on screen or in print, stop and ask (spec Ask first).
+- The print rules apply only on a page that holds an invoice (AC-0028, AC-0042, AC-0043). Means: `implementation-discovered`. Discovery predicate: a rule in `src/app/globals.css`, scoped to a page that holds the invoice, hides the shell's side menu, top bar, and title-and-banner block. Kill condition: if the scope cannot hold without a change to `src/app/page-header.tsx`, or a rule in `src/app/globals.css`, that another page shows on screen or in print, stop and ask (spec Ask first). Discovered: the invoice wrapper carries a `data-invoice` attribute, and one `@media print` rule in `src/app/globals.css`, outside every cascade layer so it wins over the shell's display utilities, hides the side menu, the top bar, and `<main>`'s first child on a body that `:has()` that attribute. The print button hides itself with Tailwind's `print` variant. `page-header.tsx` is unchanged.
 
 ### Data & schema
 
@@ -105,7 +105,7 @@ No published interface. The page reads `v_sale_invoice` and `business_details` t
 Owned by: T2, T3, T4, T5
 
 - `src/lib/format.ts`: the terms wording beside the other formatters (T2).
-- A read in `src/lib/` that returns one of three results for a sale id: no invoice, no business details, or the invoice with its business details. A refused read throws. It maps the view row the way `saleSummary` in `src/lib/sales.ts` does (T3). Module name: `implementation-discovered`.
+- A read in `src/lib/` that returns one of three results for a sale id: no invoice, no business details, or the invoice with its business details. A refused read throws. It maps the view row the way `saleSummary` in `src/lib/sales.ts` does (T3). Discovered: `src/lib/sale-invoice.ts`, `readSaleInvoice`. It checks the id with `isUuid` from `src/lib/invoices.ts` before any read, reads the view first, and reads `business_details` only for a sale the view returns.
 - `src/app/sales/[saleId]/invoice/page.tsx`: a server page inside `PageShell`, titled "Invoice", with Sales as the current menu item. It passes `fullWidth` and sets the invoice's own width, so the overview's "no page keeps the cap" stays true (T4).
 - A small client component for the "Print or save as PDF" button, which calls the browser's print (T4).
 - `src/app/sales/result-panel.tsx` and `src/app/sales/recent-sales.tsx`: the "Invoice" link (T5). In a Recent sales row it sits in the actions column, before the Void button or the "Voided" tag.
@@ -195,7 +195,7 @@ No new library and no outbound call. The browser's own print dialog makes the PD
 ### T4: The invoice page shows each state and prints the invoice alone
 
 **Depends on:** T2, T3
-**Touches:** `src/app/sales/[saleId]/invoice/`, `src/app/globals.css`, `test/e2e/sale-invoice.spec.ts`, `test/e2e/sale-invoice-page.ts`
+**Touches:** `src/app/sales/[saleId]/invoice/`, `src/app/globals.css`, `test/e2e/sale-invoice.spec.ts`, `test/e2e/sale-invoice-page.ts`, `test/global-setup.ts`
 
 **Tests:**
 - Manual QA exercised by a new browser suite, `test/e2e/sale-invoice.spec.ts`, one test per criterion with the criterion in its title: AC-0020, AC-0021, AC-0023, AC-0024, AC-0025, AC-0026, AC-0027, AC-0028, AC-0029, AC-0030, AC-0031, AC-0038, AC-0039, AC-0040, AC-0041, AC-0042, AC-0043.
@@ -212,7 +212,7 @@ No new library and no outbound call. The browser's own print dialog makes the PD
 ### T5: Sales offers the "Invoice" link and changes nothing else
 
 **Depends on:** T4
-**Touches:** `src/app/sales/result-panel.tsx`, `src/app/sales/recent-sales.tsx`, `test/e2e/sale-invoice.spec.ts`, `test/e2e/sales-page.ts`, `test/e2e/sales.spec.ts`, `test/e2e/look-floor-pages.spec.ts`
+**Touches:** `src/app/sales/result-panel.tsx`, `src/app/sales/recent-sales.tsx`, `test/e2e/sale-invoice.spec.ts`, `test/e2e/sales-page.ts`, `test/e2e/sales.spec.ts`, `test/e2e/look-floor-pages.spec.ts`, `test/e2e/list-search.spec.ts`
 
 **Tests:**
 - Manual QA exercised by the browser suite: AC-0017, AC-0018, AC-0019.
@@ -247,6 +247,7 @@ No new library and no outbound call. The browser's own print dialog makes the PD
 
 - **Delivery:** local only. The demo runs on stack A on this Mac with the seed. Nothing reaches the hosted project in this delivery.
 - **Reversibility:** a later migration can drop the view, the table, and the column. No existing row changes, and no data migrates.
+- **Shared stack A:** while this migration is on stack A, the access suite of any folder whose branch lacks it treats `business_details` as a ledger table and fails, before and after this branch merges, until that branch has the migration. Such a folder rebuilds stack A from its own migrations (`supabase db reset`, after the folder check) before its next test run. That reset removes this migration's column, table, and view, so this folder, or any other whose branch has the migration, rebuilds stack A the same way before its own next run.
 - **Infrastructure:** none.
 - **Deployment sequencing:** if the owner later approves the hosted step, the migration applies before an app build that reads it, and the real business details are entered by SQL outside git.
 
@@ -260,3 +261,5 @@ No new library and no outbound call. The browser's own print dialog makes the PD
 
 - 2026-12-06: spec approved by jaketlee07
 - 2026-12-06: plan approved by jaketlee07
+- 2026-12-06: AC-0034 amended by jaketlee07 in chat during the build: its allowed edits now include the two Recent sales row-control lists in `test/e2e/list-search.spec.ts`'s found-row check, which gain the "Invoice" link for a sale with a customer. T5 touches that file.
+- 2026-12-06: AC-0034 amended again by jaketlee07 in chat during the build: `test/global-setup.ts` restores select on `v_sale_invoice` and `business_details` when either is missing, as it does for three older relations, so a run killed while a test has one withdrawn heals on the next run. T4 touches that file.

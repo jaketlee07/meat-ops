@@ -1,6 +1,6 @@
 # Spec: sale-invoice
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `sale-invoice` delivery contract in the intent [`docs/product/intents/customer-invoices.md`](../../product/intents/customer-invoices.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §11; the Access model and Write path in [`docs/architecture/overview.md`](../../architecture/overview.md)
@@ -89,58 +89,59 @@ Retention: this spec and plan stay in `docs/specs/sale-invoice/`. Their readers 
 
 ### Payment terms and business details
 
-- [ ] **AC-0001.** A customer saved without payment terms has payment terms of 0 days.
-- [ ] **AC-0002.** Through the Data API, the database accepts customer payment terms of whole days from 0 to 365 and refuses any other value: an operator's update to 0, 30, or 365 succeeds, and one to -1, 366, 30.5, or null is refused.
-- [ ] **AC-0003.** The database refuses a `business_details` record whose business name, address, or phone is null or holds only white space (spaces, tabs, and line breaks).
-- [ ] **AC-0004.** While no `business_details` record exists, an operator's insert through the Data API of a record AC-0003 accepts succeeds; while one exists, the database refuses a second.
-- [ ] **AC-0044.** While no `business_details` record exists, an insert of one through the Data API by anon or by a signed-in non-operator leaves the table empty.
-- [ ] **AC-0045.** While a `business_details` record exists, an update of it through the Data API by anon or by a signed-in non-operator leaves it as it was.
-- [ ] **AC-0037.** In the access suite (`test/access.test.ts`), `business_details` passes every check the suite makes of a master-data table, and `v_sale_invoice` passes every check it makes of a view.
+- [x] **AC-0001.** A customer saved without payment terms has payment terms of 0 days.
+- [x] **AC-0002.** Through the Data API, the database accepts customer payment terms of whole days from 0 to 365 and refuses any other value: an operator's update to 0, 30, or 365 succeeds, and one to -1, 366, 30.5, or null is refused.
+- [x] **AC-0003.** The database refuses a `business_details` record whose business name, address, or phone is null or holds only white space (spaces, tabs, and line breaks).
+- [x] **AC-0004.** While no `business_details` record exists, an operator's insert through the Data API of a record AC-0003 accepts succeeds; while one exists, the database refuses a second.
+- [x] **AC-0044.** While no `business_details` record exists, an insert of one through the Data API by anon or by a signed-in non-operator leaves the table empty.
+- [x] **AC-0045.** While a `business_details` record exists, an update of it through the Data API by anon or by a signed-in non-operator leaves it as it was.
+- [x] **AC-0037.** In the access suite (`test/access.test.ts`), `business_details` passes every check the suite makes of a master-data table, and `v_sale_invoice` passes every check it makes of a view.
 
 ### The invoice read
 
-- [ ] **AC-0010.** The sales with a row in `v_sale_invoice` are exactly the sales that have a customer, voided or not, one row each.
-- [ ] **AC-0011.** A `v_sale_invoice` row holds exactly these columns: the sale id, sale number, sale date, customer name, product code, product name, total lbs sold, price per lb, total, payment terms in days, due date, and void time.
-- [ ] **AC-0012.** `v_sale_invoice` runs as the caller (`security_invoker` is on).
-- [ ] **AC-0013.** The privileges any role other than its owner holds on `v_sale_invoice` are exactly select for `authenticated` and select for `service_role`.
-- [ ] **AC-0015.** A row's total is its lbs sold times its price per lb, unrounded. A sale of 500.125 lbs at $2.69 per lb has a total of 1345.33625.
-- [ ] **AC-0016.** A row's due date is its sale date plus its customer's payment terms in days. A sale on 2026-12-06 to a customer on 30 days is due 2027-01-05.
+- [x] **AC-0010.** The sales with a row in `v_sale_invoice` are exactly the sales that have a customer, voided or not, one row each.
+- [x] **AC-0011.** A `v_sale_invoice` row holds exactly these columns: the sale id, sale number, sale date, customer name, product code, product name, total lbs sold, price per lb, total, payment terms in days, due date, and void time.
+- [x] **AC-0012.** `v_sale_invoice` runs as the caller (`security_invoker` is on).
+- [x] **AC-0013.** The privileges any role other than its owner holds on `v_sale_invoice` are exactly select for `authenticated` and select for `service_role`.
+- [x] **AC-0015.** A row's total is its lbs sold times its price per lb, unrounded. A sale of 500.125 lbs at $2.69 per lb has a total of 1345.33625.
+- [x] **AC-0016.** A row's due date is its sale date plus its customer's payment terms in days. A sale on 2026-12-06 to a customer on 30 days is due 2027-01-05.
 
 ### The invoice page
 
-- [ ] **AC-0017.** On `/sales`, the saved-sale result of a sale with a customer offers a link named "Invoice" that opens that sale's invoice page.
-- [ ] **AC-0018.** In Recent sales, each row whose sale has a customer offers a link named "Invoice" that opens that sale's invoice page.
-- [ ] **AC-0019.** A sale with no customer offers no "Invoice" link, in its saved-sale result or in its Recent sales row.
-- [ ] **AC-0020.** While a `business_details` record exists, the invoice page of a sale with a customer, voided or not, shows on screen an invoice holding each of these: the business's name, its address with its line breaks as written, and its phone; "Bill to" with the customer's name; the invoice number, which is the sale number; the invoice date, which is the sale date; the terms, worded as AC-0022 says; the due date; one line with the product code and name, the lbs, the price per lb, and the amount; and the total.
-- [ ] **AC-0021.** The invoice of a sale of 500.125 lbs at $2.69 per lb, made on 2026-12-06 to a customer on 30 days, reads "Dec 6, 2026" as its invoice date, "Net 30" as its terms, "Jan 5, 2027" as its due date, "500.125 lbs" as its lbs, "$2.69/lb" as its price per lb, and "$1,345.34" as its amount and as its total.
-- [ ] **AC-0038.** The invoice of a sale of 500.125 lbs stored at 2.6875 per lb reads "$2.69/lb" as its price per lb and "$1,344.09" as its amount and as its total.
-- [ ] **AC-0039.** The invoice of a sale to a customer on 0 days reads "Due on receipt" as its terms and its sale date as its due date.
-- [ ] **AC-0022.** Terms of 0 days are worded "Due on receipt", and terms of N days, for each N from 1 to 365, are worded "Net N".
-- [ ] **AC-0023.** While the invoice page shows an invoice of a voided sale, the word "Void" shows above the invoice, on screen and in print.
-- [ ] **AC-0024.** While the invoice page shows an invoice, none of these shows on screen or in print: a cost per lb, a total cost, a margin in dollars, or a margin as a percent.
-- [ ] **AC-0040.** While the invoice page shows an invoice of a sale whose customer has notes, none of the notes' text shows, on screen or in print.
-- [ ] **AC-0025.** Whether or not a `business_details` record exists, the invoice address of a sale with no customer, of a sale id that matches no sale, or of an id that is not a valid sale id shows the app shell, and its main content below the page title and banner holds only the message "There's no invoice for this sale." and a link named "Sales" to `/sales`.
-- [ ] **AC-0026.** While no `business_details` record exists, the invoice page of a sale with a customer shows the app shell, and its main content below the page title and banner holds only the message "Business details aren't set, so this invoice can't be printed yet."
-- [ ] **AC-0041.** When the database refuses the invoice page's read of the sale, or, for a sale with a customer, its read of the business details, the page shows the error view headed "Sales", with its "Try again" button, in place of any invoice or message.
-- [ ] **AC-0027.** While the invoice page shows an invoice, it has a button named "Print or save as PDF" that opens the browser's print dialog.
-- [ ] **AC-0028.** While the invoice page shows an invoice and an urgent alert is open, at a width under 1024 px and at a width of 1024 px or more, the page in print shows none of these: the side menu, the phone top bar, the page title, the urgent banner, and the "Print or save as PDF" button.
-- [ ] **AC-0043.** While the invoice page shows an invoice, at a width under 1024 px and at a width of 1024 px or more, the invoice's text in print is the same as its text on screen.
-- [ ] **AC-0042.** While an urgent alert is open, on each page the side menu links to, and on `/sign-in`, at a width under 1024 px and at a width of 1024 px or more, the text the page shows in print is the same as the text it shows on screen.
-- [ ] **AC-0029.** Each of these invoice-page states passes the browser suite's `checkPageState` and `checkDesktopWalk` with no failed check: an invoice, an invoice of a voided sale, the AC-0025 message, the AC-0026 message, and the AC-0041 error view.
-- [ ] **AC-0030.** A signed-in non-operator who opens an invoice address sees the not-allowed page and no invoice.
-- [ ] **AC-0031.** A visitor who is not signed in and opens an invoice address lands on the sign-in page.
+- [x] **AC-0017.** On `/sales`, the saved-sale result of a sale with a customer offers a link named "Invoice" that opens that sale's invoice page.
+- [x] **AC-0018.** In Recent sales, each row whose sale has a customer offers a link named "Invoice" that opens that sale's invoice page.
+- [x] **AC-0019.** A sale with no customer offers no "Invoice" link, in its saved-sale result or in its Recent sales row.
+- [x] **AC-0020.** While a `business_details` record exists, the invoice page of a sale with a customer, voided or not, shows on screen an invoice holding each of these: the business's name, its address with its line breaks as written, and its phone; "Bill to" with the customer's name; the invoice number, which is the sale number; the invoice date, which is the sale date; the terms, worded as AC-0022 says; the due date; one line with the product code and name, the lbs, the price per lb, and the amount; and the total.
+- [x] **AC-0021.** The invoice of a sale of 500.125 lbs at $2.69 per lb, made on 2026-12-06 to a customer on 30 days, reads "Dec 6, 2026" as its invoice date, "Net 30" as its terms, "Jan 5, 2027" as its due date, "500.125 lbs" as its lbs, "$2.69/lb" as its price per lb, and "$1,345.34" as its amount and as its total.
+- [x] **AC-0038.** The invoice of a sale of 500.125 lbs stored at 2.6875 per lb reads "$2.69/lb" as its price per lb and "$1,344.09" as its amount and as its total.
+- [x] **AC-0039.** The invoice of a sale to a customer on 0 days reads "Due on receipt" as its terms and its sale date as its due date.
+- [x] **AC-0022.** Terms of 0 days are worded "Due on receipt", and terms of N days, for each N from 1 to 365, are worded "Net N".
+- [x] **AC-0023.** While the invoice page shows an invoice of a voided sale, the word "Void" shows above the invoice, on screen and in print.
+- [x] **AC-0024.** While the invoice page shows an invoice, none of these shows on screen or in print: a cost per lb, a total cost, a margin in dollars, or a margin as a percent.
+- [x] **AC-0040.** While the invoice page shows an invoice of a sale whose customer has notes, none of the notes' text shows, on screen or in print.
+- [x] **AC-0025.** Whether or not a `business_details` record exists, the invoice address of a sale with no customer, of a sale id that matches no sale, or of an id that is not a valid sale id shows the app shell, and its main content below the page title and banner holds only the message "There's no invoice for this sale." and a link named "Sales" to `/sales`.
+- [x] **AC-0026.** While no `business_details` record exists, the invoice page of a sale with a customer shows the app shell, and its main content below the page title and banner holds only the message "Business details aren't set, so this invoice can't be printed yet."
+- [x] **AC-0041.** When the database refuses the invoice page's read of the sale, or, for a sale with a customer, its read of the business details, the page shows the error view headed "Sales", with its "Try again" button, in place of any invoice or message.
+- [x] **AC-0027.** While the invoice page shows an invoice, it has a button named "Print or save as PDF" that opens the browser's print dialog.
+- [x] **AC-0028.** While the invoice page shows an invoice and an urgent alert is open, at a width under 1024 px and at a width of 1024 px or more, the page in print shows none of these: the side menu, the phone top bar, the page title, the urgent banner, and the "Print or save as PDF" button.
+- [x] **AC-0043.** While the invoice page shows an invoice, at a width under 1024 px and at a width of 1024 px or more, the invoice's text in print is the same as its text on screen.
+- [x] **AC-0042.** While an urgent alert is open, on each page the side menu links to, and on `/sign-in`, at a width under 1024 px and at a width of 1024 px or more, the text the page shows in print is the same as the text it shows on screen.
+- [x] **AC-0029.** Each of these invoice-page states passes the browser suite's `checkPageState` and `checkDesktopWalk` with no failed check: an invoice, an invoice of a voided sale, the AC-0025 message, the AC-0026 message, and the AC-0041 error view.
+- [x] **AC-0030.** A signed-in non-operator who opens an invoice address sees the not-allowed page and no invoice.
+- [x] **AC-0031.** A visitor who is not signed in and opens an invoice address lands on the sign-in page.
 
 ### Guardrail, preservation, and demo
 
-- [ ] **AC-0032.** On `/sales`, the form's controls, their labels, and their Tab order, from Product code to Save sale, are the same as before this delivery.
-- [ ] **AC-0033.** Each Recent sales row and the saved-sale result show the same facts, tags, buttons, and links as before this delivery, apart from the "Invoice" link.
-- [ ] **AC-0034.** Every test that exists before this delivery passes. Its only edits are these: `test/access.test.ts` adds `business_details` to its master-data list and master round; `test/db.ts` resets and seeds `business_details` and customer terms; and the Sales Tab-stop lists in `test/e2e/sales-page.ts`, `test/e2e/sales.spec.ts`, and `test/e2e/look-floor-pages.spec.ts` gain the "Invoice" link for each sale with a customer.
-- [ ] **AC-0035.** After a reset of the local stack, `business_details` holds exactly one record.
-- [ ] **AC-0036.** After a reset of the local stack, at least one sale's customer has payment terms above 0.
+- [x] **AC-0032.** On `/sales`, the form's controls, their labels, and their Tab order, from Product code to Save sale, are the same as before this delivery.
+- [x] **AC-0033.** Each Recent sales row and the saved-sale result show the same facts, tags, buttons, and links as before this delivery, apart from the "Invoice" link.
+- [x] **AC-0034.** Every test that exists before this delivery passes. Its only edits are these: `test/access.test.ts` adds `business_details` to its master-data list and master round; `test/db.ts` resets and seeds `business_details` and customer terms; the Sales Tab-stop lists in `test/e2e/sales-page.ts`, `test/e2e/sales.spec.ts`, and `test/e2e/look-floor-pages.spec.ts` gain the "Invoice" link for each sale with a customer; the two Recent sales row-control lists that `test/e2e/list-search.spec.ts` records for its found-row check gain the "Invoice" link for a sale with a customer; and `test/global-setup.ts` restores select on `v_sale_invoice` and `business_details` to `authenticated` when either is missing.
+- [x] **AC-0035.** After a reset of the local stack, `business_details` holds exactly one record.
+- [x] **AC-0036.** After a reset of the local stack, at least one sale's customer has payment terms above 0.
 
 ## Follow-ons
 
 - jaketlee07: `docs/product/intents/customer-invoices.md`, the second item under `## Decomposition`: saved invoices, which keep their own number, terms, and due date and can cover several sales. It is cut after the demo verdict.
+- jaketlee07, in that same saved-invoices work: before an invoice goes to a real customer, a printed or saved invoice must show no app title or app address. Chrome's "Headers and footers" print option stamps the page title and URL in the margins, which this delivery's page-text checks cannot see. Prove it with a print preview or a PDF check (implementation security review, round 1, advisory). The same work gives the invoice page a title that names the invoice, since Chrome offers the page title, now "Meat Ops" for every page, as the saved PDF's file name (implementation frontend review, round 1, advisory). The same work also checks two things from the delegated print check: the printed card fills the page width rather than keeping its screen width, and the page's gray background stays out of the printout when Chrome's "Background graphics" is on.
 
 ## Assumptions
 

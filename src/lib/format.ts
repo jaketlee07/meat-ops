@@ -123,6 +123,11 @@ const oneDecimal = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
+// A customer's payment terms on an invoice (sale-invoice AC-0022).
+export function formatTerms(days: number): string {
+  return days === 0 ? "Due on receipt" : `Net ${days}`;
+}
+
 // Days left (alerts AC-0107): 0 to 1 decimals, then "day" when the rounded
 // value is exactly 1 and "days" otherwise.
 export function formatDays(days: number): string {

@@ -72,6 +72,14 @@ export default async function setup(): Promise<void> {
       "select has_table_privilege('authenticated', 'public.receipt_corrections', 'select') as granted",
     );
     if (!corrections.rows[0]?.granted) await pg.query("grant select on table public.receipt_corrections to authenticated");
+    // The same for the invoice reads the sale-invoice suites withdraw (the browser suite's AC-0029 and AC-0041, and the
+    // data suite's invoice read refusal test).
+    for (const relation of ["v_sale_invoice", "business_details"]) {
+      const invoice = await pg.query<{ granted: boolean }>(
+        `select has_table_privilege('authenticated', 'public.${relation}', 'select') as granted`,
+      );
+      if (!invoice.rows[0]?.granted) await pg.query(`grant select on table public.${relation} to authenticated`);
+    }
     await pg.query(
       "insert into private.operators(user_id) select unnest($1::uuid[]) on conflict (user_id) do nothing",
       [[operatorId, passwordOperatorId]],
