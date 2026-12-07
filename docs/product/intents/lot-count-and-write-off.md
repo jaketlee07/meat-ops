@@ -3,7 +3,7 @@
 - **Slug:** lot-count-and-write-off
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Related intents:** intent:stock-by-batch
@@ -92,7 +92,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`lot-count-and-write-off` (spec, now):** on Receiving's Recent receipts, each raw lot that is not void gets an action that records a count or a write-off on it through `adjust_lot`, with a reason and an optional note. Before it records, it says the receipt can then be corrected but no longer voided. After it records, the lot's Remaining and the product's stock show the new lbs.
+- **`lot-count-and-write-off` (spec, shipped in PR #77, merged 2026-12-07):** on Receiving's Recent receipts, each raw lot that is not void gets an action that records a count or a write-off on it through `adjust_lot`, with a reason and an optional note. Before it records, it says the receipt can then be corrected but no longer voided. After it records, the lot's Remaining and the product's stock show the new lbs.
 
 ### Decomposition decisions
 
@@ -118,9 +118,9 @@ validation_hook:
 - **Dependencies:** none. `adjust_lot`, `adjustLot`, and Receiving's Recent receipts are on `main`.
 - **Design context:** no design artifact. The Correct action on the same list is the nearest pattern: a confirmation with its fields, then a result panel (`docs/architecture/overview.md`, the `src/app/` row).
 - **Delivery questions:**
-  - Does the form ask for the lbs left after the count or write-off, which `adjust_lot` takes, or the lbs thrown out? The lbs thrown out would need the engine to subtract, since the page computes no lbs.
-  - What does the result show: the lot's lbs before and after, and the product's stock and average before and after, as Correct does?
-  - Which lots show the action: every lot that is not void, or only lots with lbs left? A count may raise lbs back up on an emptied lot.
+  - Does the form ask for the lbs left after the count or write-off, which `adjust_lot` takes, or the lbs thrown out? The lbs thrown out would need the engine to subtract, since the page computes no lbs. Settled by the coordinating session (meat-ops-69) on the owner's delegation on 2026-12-06: the lbs left now, "Lbs left now", with the lot's "Remaining now" shown under the field (the `src/app/` row of `docs/architecture/overview.md`).
+  - What does the result show: the lot's lbs before and after, and the product's stock and average before and after, as Correct does? Settled the same day: the "Lot adjusted" panel shows the lot, stock, and suggested price tables, with the reason and note read back from the adjustment row (the same row).
+  - Which lots show the action: every lot that is not void, or only lots with lbs left? A count may raise lbs back up on an emptied lot. Settled the same day: every receipt that is not void, emptied lots included (the same row).
 - **Provenance:** intent `lot-count-and-write-off`, from the `stock-by-batch` spec authoring (revision 2026-12-06, authority transferred to the repository).
 
 ## Unresolved questions
@@ -131,6 +131,13 @@ validation_hook:
 ## Projection
 
 - One spec under `docs/specs/`, with no migration: a page action that calls `adjustLot`.
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #77, merged as `edb264b` on 2026-12-07 (America/Chicago); `docs/specs/lot-count-and-write-off/spec.md`, Shipped, the intent's one delivery; its verification ledger's full run, its amendment, five implementation review rounds, and close-out section; the navigator's record query, which shows `spec:lot-count-and-write-off` under this intent with no delivery diagnostic.
+- **Still open after closure:** the kill condition in De-risk still decides the bet in the first 30 days after the real data loads, and the owner (the developer) checks the outcome measures at 30 days.
+- **Follow-ons:** `finished-lot-write-off` (not yet written, Non-goals); `lot-count-and-write-off-review-nits` (Draft) holds the review leftovers; `next-advisory-upgrade` (Draft) holds the Next.js advisories the security review found in `main`.
 
 ## Source
 
