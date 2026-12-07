@@ -6,9 +6,12 @@ import {
   NOT_SAVED,
   NOT_VOIDED,
   saveFailureMessage,
+  UNKNOWN_LOCATION,
   voidFailureMessage,
   type FailureStage,
 } from "../../lib/failures";
+import type { Location } from "../../lib/home";
+import { findLocation } from "../../lib/location-input";
 import {
   parseVoidReason,
   type ReceiptField,
@@ -50,7 +53,8 @@ export type SaveState =
   // The caller or the database refused the save; the message says why.
   | { status: "refused"; message: string }
   // Totals are null only when the lot is written but the second read failed.
-  | { status: "saved"; lot: SavedLot; totals: Totals | null };
+  // The location's name is there only when the receipt was saved with one.
+  | { status: "saved"; lot: SavedLot; totals: Totals | null; location?: string };
 
 export type VoidState =
   // The reason rule refused the form (AC-0051); nothing reached the database.
@@ -75,7 +79,9 @@ export type ReceiptReadyToWrite = Extract<ReceiptBeforeWrite, { ok: true }>;
 export interface ReceiptSaveDeps<C> {
   caller: () => Promise<CallerOutcome<C>>;
   readBefore: (client: C, formData: FormData) => Promise<ReceiptBeforeWrite>;
-  write: (client: C, ready: ReceiptReadyToWrite) => Promise<Lot>;
+  // Read only when a location value was posted.
+  listLocations: (client: C) => Promise<Location[]>;
+  write: (client: C, ready: ReceiptReadyToWrite, locationId: string | null) => Promise<Lot>;
   readAfter: (
     client: C,
     ready: ReceiptReadyToWrite,
@@ -107,11 +113,17 @@ function voidFailed(error: unknown, stage: FailureStage): VoidState {
 }
 
 // Settles who is calling first, then the reads before the write and the form
-// rules, then the write, then the reads after it. The engine stays the authority
-// on every refusal. A failure before the write call says the receipt wasn't
-// saved; a write call that got no answer says it may not have been
-// (src/lib/failures.ts). A write that returned is a save even if the reads after it fail.
-export async function decideReceiptSave<C>(formData: FormData, deps: ReceiptSaveDeps<C>): Promise<SaveState> {
+// rules, then the posted location, then the write, then the reads after it. The
+// engine stays the authority on every refusal. A failure before the write call
+// says the receipt wasn't saved; a write call that got no answer says it may not
+// have been (src/lib/failures.ts). A write that returned is a save even if the
+// reads after it fail. `locationValue` is the posted location (readLocation),
+// null when none was chosen.
+export async function decideReceiptSave<C>(
+  formData: FormData,
+  deps: ReceiptSaveDeps<C>,
+  locationValue: string | null = null,
+): Promise<SaveState> {
   // Who is calling comes before any rule that reads through row-level security,
   // so a non-operator never sees a field error built from rows it cannot read.
   const caller = await deps.caller();
@@ -129,9 +141,23 @@ export async function decideReceiptSave<C>(formData: FormData, deps: ReceiptSave
   if (!prior.ok) return { status: "invalid", fieldErrors: prior.errors };
   const { product, stockBefore, pricesBefore, vendors } = prior;
 
+  // A stale or forged value is refused here, with no write call.
+  let location: Location | null = null;
+  if (locationValue !== null) {
+    let locations: Location[];
+    try {
+      locations = await deps.listLocations(client);
+    } catch (error) {
+      return saveFailed(error, "before-write");
+    }
+    const found = findLocation(locationValue, locations);
+    if (found === "unknown") return refused(`${NOT_SAVED} ${UNKNOWN_LOCATION}`);
+    location = found;
+  }
+
   let lot: Lot;
   try {
-    lot = await deps.write(client, prior);
+    lot = await deps.write(client, prior, location?.id ?? null);
   } catch (error) {
     return saveFailed(error, "write");
   }
@@ -167,6 +193,7 @@ export async function decideReceiptSave<C>(formData: FormData, deps: ReceiptSave
       unitCost: lot.unit_cost,
     },
     totals,
+    ...(location ? { location: location.name } : {}),
   };
 }
 

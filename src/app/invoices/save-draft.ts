@@ -15,8 +15,11 @@ import {
   NOT_DISCARDED,
   NOT_SAVED_RECEIPTS,
   RECEIPTS_SIGNED_OUT,
+  UNKNOWN_LOCATION,
   type FailureStage,
 } from "../../lib/failures";
+import type { Location } from "../../lib/home";
+import { findLocation } from "../../lib/location-input";
 import { isUuid } from "../../lib/invoices";
 import { costError, receivedDateError, weightError } from "../../lib/receipt-input";
 import type { ProductStock } from "../../lib/receiving";
@@ -169,7 +172,8 @@ export type SaveState =
   // A rule refused the form, or the caller or the database refused or failed the save; the message says why.
   | RuleOutcome
   // Totals are null only when the lots are written but the reads after them failed.
-  | { status: "saved"; lots: SavedLot[]; totals: ProductTotals[] | null };
+  // The location's name is there only when the receipts were saved with one.
+  | { status: "saved"; lots: SavedLot[]; totals: ProductTotals[] | null; location?: string };
 
 export type DiscardState = { status: "refused"; message: string } | { status: "discarded" };
 
@@ -190,7 +194,10 @@ export interface BeforeWrite {
 export interface SaveDeps<C> {
   caller: () => Promise<CallerOutcome<C>>;
   readBefore: (client: C, productIds: string[]) => Promise<BeforeWrite>;
-  write: (client: C, draftId: string, lines: ConfirmLine[]) => Promise<Lot[]>;
+  // Read only when a location value was posted.
+  listLocations: (client: C) => Promise<Location[]>;
+  // The one location goes to every lot the draft saves.
+  write: (client: C, draftId: string, lines: ConfirmLine[], locationId: string | null) => Promise<Lot[]>;
   // One stock per given product, in the given order.
   readAfter: (client: C, productIds: string[]) => Promise<ProductStock[]>;
 }
@@ -211,9 +218,15 @@ function discardFailed(error: unknown, stage: FailureStage): DiscardState {
 }
 
 // The spec's save outcome order: the session, the caller, a caller check that
-// fails, the field rules, the reads before the write call, the write call, then
-// the saved result. A write that returned is a save even if the reads after it fail.
-export async function decideSave<C>(request: SaveRequest, deps: SaveDeps<C>): Promise<SaveState> {
+// fails, the field rules, the reads before the write call, the posted location,
+// the write call, then the saved result. A write that returned is a save even if
+// the reads after it fail. `locationValue` is the posted location
+// (readLocation), null when none was chosen.
+export async function decideSave<C>(
+  request: SaveRequest,
+  deps: SaveDeps<C>,
+  locationValue: string | null = null,
+): Promise<SaveState> {
   const caller = await deps.caller();
   if (caller.status === "ended") return { status: "refused", message: RECEIPTS_SIGNED_OUT };
   if (caller.status === "not-operator") {
@@ -236,6 +249,21 @@ export async function decideSave<C>(request: SaveRequest, deps: SaveDeps<C>): Pr
     return saveFailed(error, "before-write");
   }
 
+  // A stale or forged value is refused here, with no write call.
+  let location: Location | null = null;
+  if (locationValue !== null) {
+    let locations: Location[];
+    try {
+      locations = await deps.listLocations(client);
+    } catch (error) {
+      return saveFailed(error, "before-write");
+    }
+    const found = findLocation(locationValue, locations);
+    if (found === "unknown") return { status: "refused", message: `${NOT_SAVED_RECEIPTS} ${UNKNOWN_LOCATION}` };
+    location = found;
+  }
+  const named = location ? { location: location.name } : {};
+
   let lots: Lot[];
   try {
     const written = await deps.write(
@@ -249,6 +277,7 @@ export async function decideSave<C>(request: SaveRequest, deps: SaveDeps<C>): Pr
         unitCost: line.cost,
         receivedDate: line.date,
       })),
+      location?.id ?? null,
     );
     // A write that resolves with no lot is a write with no answer (AC-0116).
     if (!Array.isArray(written) || written.length === 0) throw new Error("the write returned no lots");
@@ -287,11 +316,12 @@ export async function decideSave<C>(request: SaveRequest, deps: SaveDeps<C>): Pr
           after: stockView(stockAfter),
         };
       }),
+      ...named,
     };
   } catch (error) {
     // The error's message only: the log must hold no row data.
     console.error(`saveDraft: reading the totals after the write failed: ${logMessage(error)}`);
-    return { status: "saved", lots: saved, totals: null };
+    return { status: "saved", lots: saved, totals: null, ...named };
   }
 }
 

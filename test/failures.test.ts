@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DB_CALL_TIMEOUT_MS,
   authFailureLogLine,
+  batchSaveFailureMessage,
+  draftSaveFailureMessage,
   saveFailureMessage,
   sessionOutcome,
   signInFailureMessage,
@@ -149,4 +151,20 @@ describe("the watch's log line", () => {
     expect(thrown).toBeInstanceOf(RpcError);
     expect(watchFailureLogLine(thrown)).toBe("runWatch failed: timed out or aborted");
   });
+});
+
+describe("lot-location-at-entry AC-0021: the engine's unknown-location refusal", () => {
+  const RELOAD = "That location doesn't exist. Reload to see the latest locations.";
+  const cases: Array<[string, (error: unknown, stage: "write") => string, string, string]> = [
+    ["receiveLot", saveFailureMessage, "receive_lot", "The receipt wasn't saved."],
+    ["produceBatch", batchSaveFailureMessage, "produce_batch", "The batch wasn't saved."],
+    ["confirmImportDraft", draftSaveFailureMessage, "confirm_import_draft", "The receipts weren't saved."],
+  ];
+  for (const [wrapper, message, operation, lead] of cases) {
+    it(`reads ${lead} with the reload sentence, with and without the ${operation} prefix`, () => {
+      for (const text of [`${operation}: That location doesn't exist`, "That location doesn't exist"]) {
+        expect(message(new RpcError(`${wrapper} failed: ${text}`, "P0001"), "write")).toBe(`${lead} ${RELOAD}`);
+      }
+    });
+  }
 });

@@ -24,6 +24,10 @@ export const NOT_SAVED = "The receipt wasn't saved.";
 export const NOT_VOIDED = "The receipt wasn't voided.";
 const TRY_AGAIN = "Try again in a moment.";
 const RELOAD_STOCK = "Reload to see the latest stock.";
+// lot-location-at-entry AC-0021: a posted location that names no row of
+// locations, refused by the save itself or by the engine, after the form's lead sentence.
+export const UNKNOWN_LOCATION = "That location doesn't exist. Reload to see the latest locations.";
+const NO_SUCH_LOCATION = "That location doesn't exist";
 
 // The longest a database request waits for an answer (AC-0082).
 export const DB_CALL_TIMEOUT_MS = 10_000;
@@ -55,6 +59,7 @@ export function saveFailureMessage(error: unknown, stage: FailureStage): string 
   if (stage === "before-write") return `${NOT_SAVED} ${TRY_AGAIN}`;
   const code = codeOf(error);
   if (code === "") return SAVE_UNKNOWN;
+  if (code !== "42501" && engineText(error) === NO_SUCH_LOCATION) return `${NOT_SAVED} ${UNKNOWN_LOCATION}`;
   return `${NOT_SAVED} ${refusalReason(error, code)}`;
 }
 
@@ -82,6 +87,7 @@ export function batchSaveFailureMessage(error: unknown, stage: FailureStage): st
   if (code === "") return BATCH_SAVE_UNKNOWN;
   if (code === "42501") return `${NOT_SAVED_BATCH} ${NOT_ALLOWED}`;
   const text = engineText(error);
+  if (text === NO_SUCH_LOCATION) return `${NOT_SAVED_BATCH} ${UNKNOWN_LOCATION}`;
   if (/^raw input .+ is inactive$/.test(text)) return `${NOT_SAVED_BATCH} ${RAW_INACTIVE}`;
   const shortfall = SHORTFALL.exec(text);
   if (shortfall) {
@@ -269,6 +275,7 @@ export function draftSaveFailureMessage(error: unknown, stage: FailureStage): st
   if (code === "") return RECEIPTS_UNKNOWN;
   if (code === "42501") return `${NOT_SAVED_RECEIPTS} ${NOT_ALLOWED}`;
   const text = engineText(error);
+  if (text === NO_SUCH_LOCATION) return `${NOT_SAVED_RECEIPTS} ${UNKNOWN_LOCATION}`;
   const inactive = LINE_INACTIVE.exec(text);
   if (inactive) return `${NOT_SAVED_RECEIPTS} Line ${inactive[1]}: ${INACTIVE_PRODUCT}`;
   if (ALREADY_SETTLED.test(text)) return `${NOT_SAVED_RECEIPTS} This draft was already saved or discarded.`;

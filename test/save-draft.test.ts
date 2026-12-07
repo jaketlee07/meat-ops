@@ -71,6 +71,9 @@ function spyDeps(caller: SaveDeps<null>["caller"] = async () => ({ status: "oper
         vendors: [{ id: REYES, name: "Reyes Meats" }],
       };
     },
+    listLocations: async () => {
+      throw new Error("a save with no location reads no location list");
+    },
     write: async (_client, draftId, lines) => {
       calls.push("write");
       written.push({ draftId, lines });
@@ -462,4 +465,69 @@ it("a 42501 refusal from the discard write says the account is not allowed", () 
   expect(draftDiscardFailureMessage(new RpcError("discardImportDraft failed: permission denied", "42501"), "write")).toBe(
     "The draft wasn't discarded. This account isn't allowed to use Meat Ops.",
   );
+});
+
+// ---- lot-location-at-entry: the posted location ----
+
+const COOLER_A = { id: "c0a1b2c3-0000-4000-8000-00000000000a", name: "Cooler A" };
+
+function locationDeps(listLocations: SaveDeps<null>["listLocations"]) {
+  const { calls, deps } = spyDeps();
+  const locationIds: Array<string | null> = [];
+  const write = deps.write;
+  deps.listLocations = async (client) => {
+    calls.push("listLocations");
+    return listLocations(client);
+  };
+  deps.write = async (client, draftId, lines, locationId) => {
+    locationIds.push(locationId);
+    return write(client, draftId, lines, locationId);
+  };
+  return { calls, locationIds, deps };
+}
+
+it("lot-location-at-entry AC-0021: a location value the list does not hold, an id or not, is refused with no write call", async () => {
+  for (const value of ["9f1c2a9e-0b7d-4c2e-9a51-3d8e7f40b2c6", "not an id"]) {
+    const { calls, deps } = locationDeps(async () => [COOLER_A]);
+    expect(await decideSave(TWO, deps, value)).toEqual({
+      status: "refused",
+      message: "The receipts weren't saved. That location doesn't exist. Reload to see the latest locations.",
+    });
+    expect(calls).toEqual([`readBefore ${TOM}`, "listLocations"]);
+  }
+});
+
+it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the one write call with its id, and the saved result names it once", async () => {
+  const { calls, locationIds, deps } = locationDeps(async () => [COOLER_A]);
+  const state = await decideSave(TWO, deps, COOLER_A.id);
+  expect(calls).toEqual([`readBefore ${TOM}`, "listLocations", "write", "readAfter"]);
+  expect(locationIds).toEqual([COOLER_A.id]);
+  expect(state).toMatchObject({ status: "saved", location: "Cooler A" });
+  if (state.status !== "saved") throw new Error("expected saved");
+  for (const lot of state.lots) expect(lot).not.toHaveProperty("location");
+});
+
+it("lot-location-at-entry AC-0031: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
+  // spyDeps' location list throws if it is read.
+  const { calls, deps } = spyDeps();
+  const locationIds: Array<string | null> = [];
+  const write = deps.write;
+  deps.write = async (client, draftId, lines, locationId) => {
+    locationIds.push(locationId);
+    return write(client, draftId, lines, locationId);
+  };
+  const state = await decideSave(TWO, deps, null);
+  expect(calls).toEqual([`readBefore ${TOM}`, "write", "readAfter"]);
+  expect(locationIds).toEqual([null]);
+  expect(state.status).toBe("saved");
+  expect(state).not.toHaveProperty("location");
+});
+
+it("lot-location-at-entry: a location list read that fails is a before-write failure, with no write call", async () => {
+  const { calls, deps } = locationDeps(async () => {
+    throw new Error("listLocations failed: fetch failed");
+  });
+  expect(await decideSave(TWO, deps, COOLER_A.id)).toEqual({ status: "refused", message: TRY_AGAIN });
+  expect(calls).toEqual([`readBefore ${TOM}`, "listLocations"]);
+  expect(log).toHaveBeenCalledWith("saveDraft failed at before-write: listLocations failed: fetch failed");
 });

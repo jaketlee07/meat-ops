@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { draftDiscardFailureMessage, draftSaveFailureMessage, logMessage, READ_TRY_AGAIN } from "../../lib/failures";
+import { listLocations } from "../../lib/home";
 import { readCatalog } from "../../lib/invoices";
+import { readLocation } from "../../lib/location-input";
 import { getStock, listRawProducts, listVendors } from "../../lib/receiving";
 import { confirmImportDraft, createImportDraft, discardImportDraft } from "../../lib/rpc";
 import type { TypedClient } from "../../lib/supabase";
@@ -63,28 +65,33 @@ export async function readText(formData: FormData): Promise<ReadState> {
 export async function saveDraft(formData: FormData): Promise<SaveState> {
   let state: SaveState;
   try {
-    state = await decideSave(readSaveFields(formData), {
-      caller,
-      readBefore: async (client, productIds) => {
-        // Every raw product, so one made inactive after the review loaded reaches
-        // receive_lot and is refused there with its own reason (AC-0085).
-        const [products, vendors, stocks] = await Promise.all([
-          listRawProducts(client),
-          listVendors(client),
-          Promise.all(productIds.map((id) => getStock(client, id))),
-        ]);
-        return {
-          products: productIds.flatMap((id, index) => {
-            const product = products.find((candidate) => candidate.id === id);
-            const stock = stocks[index];
-            return product && stock ? [{ ...product, stock }] : [];
-          }),
-          vendors,
-        };
+    state = await decideSave(
+      readSaveFields(formData),
+      {
+        caller,
+        readBefore: async (client, productIds) => {
+          // Every raw product, so one made inactive after the review loaded reaches
+          // receive_lot and is refused there with its own reason (AC-0085).
+          const [products, vendors, stocks] = await Promise.all([
+            listRawProducts(client),
+            listVendors(client),
+            Promise.all(productIds.map((id) => getStock(client, id))),
+          ]);
+          return {
+            products: productIds.flatMap((id, index) => {
+              const product = products.find((candidate) => candidate.id === id);
+              const stock = stocks[index];
+              return product && stock ? [{ ...product, stock }] : [];
+            }),
+            vendors,
+          };
+        },
+        listLocations,
+        write: confirmImportDraft,
+        readAfter: (client, productIds) => Promise.all(productIds.map((id) => getStock(client, id))),
       },
-      write: confirmImportDraft,
-      readAfter: (client, productIds) => Promise.all(productIds.map((id) => getStock(client, id))),
-    });
+      readLocation(formData),
+    );
   } catch (error) {
     console.error(`saveDraft failed unexpectedly: ${logMessage(error)}`);
     return { status: "refused", message: draftSaveFailureMessage(error, "before-write") };
