@@ -3,7 +3,7 @@
 - **Slug:** stock-reports
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Related intents:** intent:stock-by-batch, intent:lot-count-and-write-off
@@ -42,13 +42,13 @@ The business owner buys raw meat at prices that move from load to load and vendo
 - Receiving's Recent receipts lists one raw product's receipts with each one's cost, newest first, with a search by text and by one received date (`src/lib/list-search.ts`). Ask answers 8 fixed questions (`src/lib/ask.ts`), and none of them covers a period.
 - The data already exists. Each receipt keeps its vendor, received date, current weight, current cost per lb, and void mark. Nothing stores stock levels over time: `inventory_balances` holds only the current figure.
 - Every figure comes from the database and shows through `src/lib/format.ts`. Cost and value are never computed outside the engine (SYSTEM-SPEC §11).
-- Outside this intent: which lots and batches make up stock on hand (`stock-by-batch`); counts and write-offs (`lot-count-and-write-off`); sale prices, margins, and any other report.
+- Outside this intent: which lots and batches make up stock on hand (`stock-by-batch`); recording counts and write-offs (`lot-count-and-write-off`); sale prices, margins, and any other report. A report of past counts and write-offs, once the owner asks for one, is a follow-on of this intent, as `lot-count-and-write-off` says (decided at the close-out, 2026-12-07).
 
 ## Unresolved questions
 
 - The business owner's own meaning of "highest and lowest range of product". Default, decided 2026-12-06 by the coordinating session (meat-ops-69) on the owner's delegation: the lowest and highest cost per lb paid for each raw product over the chosen period, from receipts that are not voided, each with its vendor and received date. If the business owner meant sale prices or stock levels, a follow-on covers it. Sale prices cost the same to add. Stock levels would need a stored history the app does not keep.
 - Answered 2026-12-06 (meat-ops-69, on the owner's delegation): "get reports on overview" is one period report, on its own page at `/reports` with a link from Today, so Today's pinned reads and Tab order and the in-flight `stock-by-batch` section are not disturbed. It has a from and a to date, defaulting to this month, shows on screen, and prints through the browser. There is no file download, and other reports become follow-ons once the owner names them.
-- Open design question for the spec: the period needs a read that takes two dates. It can be a read-only database function or a view the page filters, with the lbs total and the lowest and highest cost worked out in the database. Its access follows the existing views' `security_invoker` rules. A bad or reversed date gets a clear message, never a crash.
+- Open design question for the spec: the period needs a read that takes two dates. It can be a read-only database function or a view the page filters, with the lbs total and the lowest and highest cost worked out in the database. Its access follows the existing views' `security_invoker` rules. A bad or reversed date gets a clear message, never a crash. Settled by the spec: a function, `raw_cost_report` (`SYSTEM-SPEC.md` §4), with a message on the page for a bad or reversed date (the `src/app/` row of `docs/architecture/overview.md`).
 - no-allocating-path
 
 ## Projection
@@ -90,7 +90,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`stock-reports` (spec, now):** a Reports page at `/reports`, opened from Today. The owner picks a from and a to date, this month by default. For each raw product, the page shows the number of receipts in the period, the lbs received, the lbs-weighted average paid, and the lowest and highest cost per lb paid, each of the last two with its vendor and received date. It counts receipts that are not voided, at their current weight and cost. It prints through the browser without the app shell.
+- **`stock-reports` (spec, shipped in PR #74, merged 2026-12-07):** a Reports page at `/reports`, opened from Today. The owner picks a from and a to date, this month by default. For each raw product, the page shows the number of receipts in the period, the lbs received, the lbs-weighted average paid, and the lowest and highest cost per lb paid, each of the last two with its vendor and received date. It counts receipts that are not voided, at their current weight and cost. It prints through the browser without the app shell.
 
 ### Decomposition decisions
 
@@ -119,13 +119,20 @@ validation_hook:
 - **Dependencies:** none outside this repository. The print approach to reuse, the invoice page's print rule, ships in `sale-invoice` (PR #71, open on 2026-12-06, not merged).
 - **Design context:** none beyond this intent. The spec settles the read's form.
 - **Delivery questions:**
-  - Function with two date inputs, or a view the page filters? Either way, how does a bad or reversed date reach the owner as a message?
-  - When two receipts tie for the lowest or the highest cost, which one does the page name?
-  - Does a raw product with no receipts in the period appear, and does an inactive one?
-  - What do "this month" and its first day mean, taken from the app's today (`src/lib/app-today.ts`)?
-  - Does Reports get a menu link of its own, or does Today stay marked while it is open?
-  - Does the build wait for PR #71 to merge for its print rule, or carry its own?
+  - Function with two date inputs, or a view the page filters? Either way, how does a bad or reversed date reach the owner as a message? Settled by the coordinating session (meat-ops-69) on the owner's delegation, 2026-12-06 and 2026-12-07: a function, because only a function takes the period and still works out every figure in the database (`SYSTEM-SPEC.md` §4); a bad, empty, or reversed date shows a message on the page and no report (the `src/app/` row of `docs/architecture/overview.md`).
+  - When two receipts tie for the lowest or the highest cost, which one does the page name? Settled the same way: the latest by received date and then by entry order, because that is the vendor the owner would call back (`SYSTEM-SPEC.md` §4).
+  - Does a raw product with no receipts in the period appear, and does an inactive one? Settled the same way: every active raw product appears, with "No receipts in this period." when it has none, and an inactive one appears only with a period receipt (`SYSTEM-SPEC.md` §4 and the `src/app/` row).
+  - What do "this month" and its first day mean, taken from the app's today (`src/lib/app-today.ts`)? Settled the same way: the period defaults to the first of the app's month through the app's today (the `src/app/` row).
+  - Does Reports get a menu link of its own, or does Today stay marked while it is open? Settled the same way: no menu link; the menu marks Today, and the urgent banner and the "Alerts couldn't be checked." line still show (the `src/app/` row).
+  - Does the build wait for PR #71 to merge for its print rule, or carry its own? Settled the same way: it waited, and the invoice page's print rule in `globals.css` now covers the report too (the `src/app/` row).
 - **Provenance:** intent `stock-reports`, from owner notes pasted in chat (revision 2026-12-06, authority transferred to the repository).
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #74, merged as `847c662` on 2026-12-07 (America/Chicago); `docs/specs/stock-reports/spec.md`, Shipped, the intent's one delivery; its verification ledger's full runs, two implementation review rounds, rebase onto `35c81e4`, and close-out section; the navigator's record query, which shows `spec:stock-reports` under this intent with no delivery diagnostic.
+- **Still open after closure:** the check in De-risk's `validation_hook` still decides the bet in the first full month of real receipts, and the owner (the developer) reads the 90-day measure and the by-hand check in the Outcome. The migration `20261207064920_raw_cost_report.sql` reaches the hosted project with the next push the owner approves (`hosted-real-data-load`, and the overview's "The hosted project").
+- **Follow-ons:** a report of past counts and write-offs (not yet written, Boundary); `stock-reports-review-nits` (Draft) holds the review leftovers. The menu's parent-link marking on `/reports` is already in `sale-invoice-review-nits` (Draft).
 
 ## Source
 
