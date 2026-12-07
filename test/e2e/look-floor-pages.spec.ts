@@ -336,11 +336,12 @@ function saleControls(numbers: { first: string; second: string; third: string })
   return [
     ...SALE_FORM_CONTROLS,
     "a Trace this sale",
+    "a Invoice",
     ...SALE_SEARCH_STOPS,
     ...listControls([
-      { number: numbers.third, voidable: true },
-      { number: numbers.second, voidable: false },
-      { number: numbers.first, voidable: true },
+      { number: numbers.third, voidable: true, customer: true },
+      { number: numbers.second, voidable: false, customer: true },
+      { number: numbers.first, voidable: true, customer: false },
     ]),
   ];
 }

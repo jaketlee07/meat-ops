@@ -1255,10 +1255,14 @@ test.describe("Row actions on found rows", () => {
       ]);
       expect(recorded.open.controls).toEqual([
         expect.stringMatching(new RegExp(`^a "${oldest}": ${oldest} /trace\\?sale=${oldest} `)),
+        expect.stringMatching(/^a "Invoice": Invoice \/sales\/[0-9a-f-]{36}\/invoice /),
         expect.stringMatching(new RegExp(`^button "Void sale ${oldest}": Void `)),
       ]);
       expect(recorded.closed.lines).toEqual([closed, "Voided", "entered twice"]);
-      expect(recorded.closed.controls).toEqual([expect.stringMatching(new RegExp(`^a "${closed}": `))]);
+      expect(recorded.closed.controls).toEqual([
+        expect.stringMatching(new RegExp(`^a "${closed}": `)),
+        expect.stringMatching(/^a "Invoice": Invoice \/sales\/[0-9a-f-]{36}\/invoice /),
+      ]);
 
       const found = await findOldest(page, SALES, route);
       // AC-0034: the same figures, tags, and buttons.

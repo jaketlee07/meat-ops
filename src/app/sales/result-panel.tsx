@@ -92,6 +92,13 @@ export function ResultPanel({ state, headingRef }: { state: SaleSaveState; headi
               Trace this sale
             </Link>
           </p>
+          {sale.customerName !== null && (
+            <p>
+              <Link href={`/sales/${sale.id}/invoice`} className={LINK}>
+                Invoice
+              </Link>
+            </p>
+          )}
         </>
       )}
     </div>

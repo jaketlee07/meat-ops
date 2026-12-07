@@ -159,24 +159,48 @@ export type Database = {
           },
         ]
       }
+      business_details: {
+        Row: {
+          address: string
+          business_name: string
+          id: boolean
+          phone: string
+        }
+        Insert: {
+          address: string
+          business_name: string
+          id?: boolean
+          phone: string
+        }
+        Update: {
+          address?: string
+          business_name?: string
+          id?: boolean
+          phone?: string
+        }
+        Relationships: []
+      }
       customers: {
         Row: {
           created_at: string
           id: string
           name: string
           notes: string | null
+          payment_terms_days: number
         }
         Insert: {
           created_at?: string
           id?: string
           name: string
           notes?: string | null
+          payment_terms_days?: number
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
           notes?: string | null
+          payment_terms_days?: number
         }
         Relationships: []
       }
@@ -1017,6 +1041,13 @@ export type Database = {
             foreignKeyName: "sale_items_sale_id_fkey"
             columns: ["sale_id"]
             isOneToOne: false
+            referencedRelation: "v_sale_invoice"
+            referencedColumns: ["sale_id"]
+          },
+          {
+            foreignKeyName: "sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
             referencedRelation: "v_sale_summary"
             referencedColumns: ["sale_id"]
           },
@@ -1217,6 +1248,23 @@ export type Database = {
           species: string | null
           suggested_list_price: number | null
           target_margin_pct: number | null
+        }
+        Relationships: []
+      }
+      v_sale_invoice: {
+        Row: {
+          customer: string | null
+          due_date: string | null
+          lbs_sold: number | null
+          payment_terms_days: number | null
+          price_per_lb: number | null
+          product: string | null
+          product_code: string | null
+          sale_date: string | null
+          sale_id: string | null
+          sale_number: string | null
+          total: number | null
+          voided_at: string | null
         }
         Relationships: []
       }

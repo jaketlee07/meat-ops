@@ -5,6 +5,10 @@
 -- tie-out) in docs/costing.md.
 -- ============================================================
 
+-- The business's own details, printed on every invoice
+insert into business_details(business_name, address, phone) values
+    ('Prairie Smokehouse', E'1200 Test Road\nSpringfield, IL 62701', '555-0142');
+
 -- Fee types (per-lb processing and margin fees)
 insert into fee_types(code, name, kind, sort_order) values
     ('cutting',        'Cutting',                 'processing', 1),
@@ -61,8 +65,8 @@ select produce_batch('33333333-3333-3333-3333-333333333333', 2000, null, date '2
 select batch_number, raw_lbs_in, finished_lbs_out, raw_cost_total, cost_per_finished_lb
 from production_batches;
 
--- Sell 500 lbs to a customer
-insert into customers(id, name) values ('44444444-4444-4444-4444-444444444444','Fulton Market Deli');
+-- Sell 500 lbs to a customer on 30-day terms
+insert into customers(id, name, payment_terms_days) values ('44444444-4444-4444-4444-444444444444','Fulton Market Deli', 30);
 select record_sale('33333333-3333-3333-3333-333333333333', 500, 2.68,
                    '44444444-4444-4444-4444-444444444444', date '2026-05-21');
 

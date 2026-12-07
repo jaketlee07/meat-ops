@@ -1163,8 +1163,9 @@ test.describe("voiding", () => {
     expect(await checkPageState(page)).toEqual([
       ...FORM_CONTROLS,
       "a Trace this sale",
+      "a Invoice",
       ...SALE_SEARCH_STOPS,
-      ...listControls([{ number, voidable: false }]),
+      ...listControls([{ number, voidable: false, customer: true }]),
     ]);
   });
 
@@ -1193,7 +1194,10 @@ test.describe("voiding", () => {
     expect(await finishedSnapshot()).toEqual(lots);
     await expect(item.getByText("Voided", { exact: true })).toHaveCount(0);
     // The list after an AC-0084 refusal: still showing the sale with its Void button.
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, ...listControls([{ number, voidable: true }])]);
+    expect(await checkPageState(page)).toEqual([
+      ...FORM_AND_SEARCH,
+      ...listControls([{ number, voidable: true, customer: false }]),
+    ]);
   });
 
   test("AC-0034 (the plan's loading row): while a void is pending the pressed button keeps focus, both buttons are disabled, and neither a second confirm, Cancel, nor Escape acts", async ({
@@ -1334,8 +1338,9 @@ test.describe("page states", () => {
     expect(await checkPageState(page)).toEqual([
       ...FORM_CONTROLS,
       "a Trace this sale",
+      "a Invoice",
       ...SALE_SEARCH_STOPS,
-      ...listControls([{ number, voidable: true }]),
+      ...listControls([{ number, voidable: true, customer: true }]),
     ]);
   });
 
@@ -1350,6 +1355,6 @@ test.describe("page states", () => {
     } finally {
       await restoreSaleItemsRead();
     }
-    expect(await checkPageState(page)).toEqual([...FORM_CONTROLS, "a Trace this sale", ...SALE_SEARCH_STOPS]);
+    expect(await checkPageState(page)).toEqual([...FORM_CONTROLS, "a Trace this sale", "a Invoice", ...SALE_SEARCH_STOPS]);
   });
 });

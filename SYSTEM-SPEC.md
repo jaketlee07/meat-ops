@@ -63,6 +63,7 @@ key. Money is stored as exact decimals, never floating point. Weights are in pou
 - fee_types: id, code, name, kind (one of: processing, margin), sort_order
 - product_fees: product_id (fk products), fee_type_id (fk fee_types), amount_per_lb. Composite key of the two ids. Holds the per-lb processing fees for each finished product.
 - labor_rate: id (always true, so the table holds at most one row), rate_per_hour (dollars per hour, above 0 and below 1,000, 2 decimals), updated_at. The one labor rate a batch saved with a crew is costed at. It changes only through set_labor_rate; operators and service_role read it, and nothing else writes it.
+- business_details: id (a key that is always true, so the table holds one record at most), business_name, address (may hold line breaks), phone. Each field needs a character that is not white space. The business's own details, printed on every invoice. Operators may insert and update the record; no one may delete it.
 
 Note on the finished-product recipe: for the MVP each finished product is made from
 exactly one raw product (a one-to-one recipe via raw_product_id). Multi-ingredient
@@ -86,7 +87,7 @@ processing fees (cutting, freezing, overhead, and so on) remain per-lb.
 
 ### Sales
 
-- customers: id, name, notes, created_at
+- customers: id, name, notes, created_at, payment_terms_days (whole days from 0 to 365, default 0; 0 means due on receipt)
 - sales: id, sale_number (unique), customer_id (fk customers, optional), sale_date, created_at, voided_at and void_reason (both set or both empty)
 - sale_items: id, sale_id (fk sales), finished_goods_id (fk finished_goods, the exact finished lot sold), lbs_sold, price_per_lb, cost_per_lb (its finished lot's cost, crew labor included; it follows a receipt correction). The link to a finished lot is what makes every sale traceable.
 
@@ -112,6 +113,7 @@ the app is allowed to bypass.
 - v_current_menu: per finished product, its suggested price, its list price, and whether it is sellable now (has finished stock, or has raw available to make it). The menu reads this.
 - v_sale_traceability: per sale line, the full chain: sale, customer name (empty when the sale has no customer), sale line id, finished product, lbs sold and price per lb on the line, batch, production date, raw lot, raw product, vendor, received date, lbs drawn from that lot, and that lot's current cost. Void sales do not appear. It also carries the sale, the customer, the raw product's code, and the keys that put batches and lots in the order they were drawn. Both forward trace (sale to origin) and reverse trace (lot to every sale) read this.
 - v_sale_summary: one row per sale, void or not, with its finished product, customer name (empty when the sale has no customer), total lbs sold, price per lb, and the void time and reason. The sales page reads it.
+- v_sale_invoice: one row per sale that has a customer, void or not, with `sale_id`, `sale_number`, `sale_date`, `customer` (the customer's name), `product_code`, `product`, `lbs_sold`, `price_per_lb`, `total` (lbs sold times price per lb, unrounded), `payment_terms_days`, `due_date` (the sale date plus the customer's terms), and `voided_at`. It holds no cost and no customer notes. The invoice page reads it.
 - v_daily_sales: one row per sale date that has a sale not voided, with `sale_date` and `sales_total`, the sum of lbs sold times price per lb over that date's sales that are not voided. A date whose sales are all voided has no row. The "Today" page reads it.
 - v_stock_value: one row of `raw_value` (every lot's remaining lbs at its current cost), `finished_value` (every finished good's remaining lbs at its cost per lb), and `total_value` (the two added), all unrounded. A caller who can read no lot or finished good gets no row. The "Today" page reads it.
 - v_stock_on_hand: one row per product, active or not, with `product_id`, `code`, `description`, `kind`, `active`, and `lbs_on_hand`: a raw product's balance (0 with no balance row) or a finished product's remaining lbs summed over its finished goods (0 with none). The "Today" page reads it.
