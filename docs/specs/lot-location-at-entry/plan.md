@@ -1,7 +1,7 @@
 # Plan: lot-location-at-entry
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and Write path in `docs/architecture/overview.md`, and the design [`design.md`](design.md). Base: `main` at `35c81e4`, which already holds PR #77 (`lot-count-and-write-off`, merged as `edb264b`), so Receiving's Adjust control and its tests are part of the base; plus the `lot-locations` spec, plan, and design approved at `aa101a6`, which this builds on once it merges. Analogous production work: `supabase/migrations/20261207031959_crew_labor.sql` (an operation's signature replaced by drop and create, with its grants) and `src/app/receiving/receipt-form.tsx` with `src/app/receiving/save-receipt.ts` (a select fed by a page read, and a save decision apart from its action). Their tests: `test/crew-labor.test.ts` (the catalog check by signature), `test/batch-reversal.test.ts` (the `pg_locks` helper `relationsHeldWhileWaiting`), `test/save-receipt.test.ts`, `test/save-batch.test.ts`, `test/save-draft.test.ts`, and `test/e2e/receiving.spec.ts`. Named uncertainty: the `lot-locations` build's exact helper names (its `test/db.ts` location helper, `listLocations`' module) are `implementation-discovered` once it merges.
 
 > **Plan contract:** this is the implementation strategy. After approval, a

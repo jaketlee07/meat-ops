@@ -213,17 +213,17 @@ describe("a crew on produce_batch", () => {
 });
 
 describe("catalog", () => {
-  it("AC-0033: set_labor_rate and the eight-argument produce_batch are SECURITY DEFINER with search_path empty", async () => {
+  it("AC-0033: set_labor_rate and the nine-argument produce_batch are SECURITY DEFINER with search_path empty", async () => {
     const rows = await query(
       `select p.oid::regprocedure::text as signature, p.prosecdef, p.proconfig
        from pg_proc p
        where p.oid in ('public.set_labor_rate(numeric)'::regprocedure,
-                       'public.produce_batch(uuid, numeric, numeric, date, text, text, numeric, numeric)'::regprocedure)
+                       'public.produce_batch(uuid, numeric, numeric, date, text, text, numeric, numeric, uuid)'::regprocedure)
        order by 1`,
     );
     expect(rows).toEqual([
       {
-        signature: "produce_batch(uuid,numeric,numeric,date,text,text,numeric,numeric)",
+        signature: "produce_batch(uuid,numeric,numeric,date,text,text,numeric,numeric,uuid)",
         prosecdef: true,
         proconfig: ['search_path=""'],
       },

@@ -1,6 +1,6 @@
 # Spec: lot-location-at-entry
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `lot-location-at-entry` delivery contract in the intent [`docs/product/intents/lot-location-at-entry.md`](../../product/intents/lot-location-at-entry.md) and its parent [`docs/product/intents/warehouse-locations.md`](../../product/intents/warehouse-locations.md); the `lot-locations` spec and design approved at `aa101a6` ([`docs/specs/lot-locations/`](../lot-locations/spec.md)); the design [`design.md`](design.md); the choices the coordinating session (meat-ops-69) made on the owner's delegation on 2026-12-07; the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §4, §5, §6, and §11; the Access model and Write path in [`docs/architecture/overview.md`](../../architecture/overview.md)
