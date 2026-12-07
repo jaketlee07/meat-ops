@@ -64,7 +64,7 @@ key. Money is stored as exact decimals, never floating point. Weights are in pou
 - product_fees: product_id (fk products), fee_type_id (fk fee_types), amount_per_lb. Composite key of the two ids. Holds the per-lb processing fees for each finished product.
 - labor_rate: id (always true, so the table holds at most one row), rate_per_hour (dollars per hour, above 0 and below 1,000, 2 decimals), updated_at. The one labor rate a batch saved with a crew is costed at. It changes only through set_labor_rate; operators and service_role read it, and nothing else writes it.
 - business_details: id (a key that is always true, so the table holds one record at most), business_name, address (may hold line breaks), phone. Each field needs a character that is not white space. The business's own details, printed on every invoice. Operators may insert and update the record; no one may delete it.
-- locations: id, name (1 to 40 characters with no white space at either end, unique ignoring letter case), created_at. The places in the plant where a lot can sit, such as a cooler or a freezer. Operators and service_role insert and rename them; no one may delete one.
+- locations: id, name (1 to 40 characters with no white space at either end, unique ignoring letter case), created_at. The places in the plant where a lot can sit, such as a cooler or a freezer. Operators and service_role insert and rename them; no one may delete one. A rename shows in every past and current move, and no record of the old name is kept.
 
 Note on the finished-product recipe: for the MVP each finished product is made from
 exactly one raw product (a one-to-one recipe via raw_product_id). Multi-ingredient
