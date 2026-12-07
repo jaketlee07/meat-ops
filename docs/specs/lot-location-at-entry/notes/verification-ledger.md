@@ -1,0 +1,83 @@
+# Verification ledger: lot-location-at-entry
+
+- **Spec:** [`../spec.md`](../spec.md)
+- **Plan:** [`../plan.md`](../plan.md)
+- **Base:** `main` at `35c81e4`, plus the `lot-locations` spec and design approved at `aa101a6`.
+
+## Spec stage
+
+### Grounding
+
+- The three operations at the base: `receive_lot` in `supabase/migrations/20261007181933_engine_hardening.sql` (lines 189 to 257), `produce_batch` in `supabase/migrations/20261207031959_crew_labor.sql` (dropped and created at lines 29 to 34, grants at 205 to 208), and `confirm_import_draft` in `supabase/migrations/20261013195533_invoice_entry_number_text.sql` (lines 216 to 350).
+- First locks at the base: `receive_lot` and `produce_batch` take the raw product's `inventory_balances` row `FOR UPDATE` (`crew_labor.sql` line 119); `confirm_import_draft` takes the draft row `FOR UPDATE` after its value checks.
+- The only test that names a full signature of the three: `test/crew-labor.test.ts` lines 221 and 226 (AC-0028).
+- A REST call that leaves out a defaulted argument resolves today: `test/db.ts`'s `receiveCall` leaves out `p_lot_number` and `p_notes`, and `expectRefused` sends it through `callAsClient` (supabase-js `rpc`), in suites that pass on `main`.
+- `lot-locations` at `aa101a6`: `lot_moves` columns (spec AC-0002), `moved_by` is `auth.uid()` (design section 3, step 6), and the name's uniqueness is a unique index on `lower(name)` (plan, Data & schema).
+
+### Choices
+
+- 2026-12-07: the coordinating session (meat-ops-69), on the owner's delegation, accepted every default in the assumptions block: the five product choices and the listed technical defaults. It asked for two pinned criteria (AC-0006 and AC-0011) and deferred the lock probe to the build (AC-0009, AC-0010).
+
+### Evidence before review
+
+- Postgres 17 docs, 13.3.2 Row-Level Locks (https://www.postgresql.org/docs/17/explicit-locking.html, read 2026-12-07): an `UPDATE` takes `FOR UPDATE` only when it changes a column with "a unique index on them that can be used in a foreign key (so partial indexes and expressional indexes are not considered)"; any other `UPDATE` takes `FOR NO KEY UPDATE`, which "will not block `SELECT FOR KEY SHARE`". So a rename under `lot-locations`' unique index on `lower(name)` does not wait on, or block, a save that holds a key-share lock on the location. That foreign-key checks take `FOR KEY SHARE` on the referenced row is not stated on that page; AC-0010 proves the combined behavior.
+- No stack probe: stack A is held for PR #74's rebase run and stack B for the `lot-locations` build. The cheapest disconfirming read was the base's own lock test: `test/batch-reversal.test.ts`'s `relationsHeldWhileWaiting` filters relations with `startsWith("inventory_balances")`, the same predicate AC-0009 states, and `receive_lot`'s pre-lock statements (`private.assert_caller`, plain reads of `products` and `vendors`, and the balance insert that conflicts and so fires no foreign-key check) take no `RowShareLock` or `RowExclusiveLock` outside `inventory_balances` and its primary key.
+- Spec lints: `lint-contract-item-alignment.py --no-since` 0 findings; `lint-spec-status.py --all` clean (35 specs). The status lint proves header metadata only, not plan content or behavior.
+
+### Review round 1
+
+Target: the draft at the sha256s in the review copy's `r1-fingerprints.txt` (spec `532a71b2`, plan `6b11af14`, design `a6d181ab`), read from a detached copy of `main` at `35c81e4`. Raw reports, adjudications, fingerprints, and diffs for every round are kept outside git in the main folder's ignored `.context/reviews/lle-spec/`, moved there when the review copy was removed after approval.
+
+- **Shaping (18 findings: 1 Blocker, 7 Concerns, 10 Nits), all accepted.**
+  - AC-0004 now leaves out every column filled from the clock (`import_drafts.settled_at` and `inventory_balances.updated_at` among them), so a correct build can pass it.
+  - The refusal order is a rule in AC-0008, tested against each operation's last check before its lock. New AC-0029 proves an unknown location is refused without waiting on that lock.
+  - AC-0010 now covers the first move's own locks: a held rename, a held lot row, and a finished lot held as a move holds it.
+  - A blank save must succeed while locations are loaded (AC-0031), and the app reads the location list only when a value is posted (design section 3, plan Design).
+  - AC-0011 was split into AC-0011 (one function each, definer, empty `search_path`) and AC-0030 (grants). AC-0021 was split into AC-0021 (refusal) and AC-0032 (fields kept).
+  - AC-0022 (a test mechanism) was removed; its stand-in checks moved into plan T2.
+  - AC-0006 states the rows each call returns. AC-0020 names a refusal of each kind on each form. The Freezer location and a ledger-join sentence were dropped.
+  - The spec's What Changes names `location-input.ts`. The plan records that the base holds PR #77 (`edb264b`), lists its recorded reads, and starts each browser test from `resetTestData`.
+- **Security (1 Nit), sustained with a narrower fix.** The Durable Outputs row for the Access model's `lot_moves` paragraph now requires it to name `move_lot`, `receive_lot`, and `produce_batch` as writers, with `confirm_import_draft` writing through `receive_lot`.
+- **Adversarial (15 findings), 8 sustained, 7 refused by the adjudicator.**
+  - Sustained and already fixed by the shaping repairs: 1 (clock columns) and 2 (check order, no-wait case).
+  - Sustained and fixed here: 4, `readSaveFields` keeps its return and the location gets its own reader beside it; 5, Durable Outputs rows for the overview's `produce_batch` argument count, its hosted re-check, and its `src/lib/`, `test/`, and `test/e2e/` rows; 7, T2 now touches the three save-decision files; 13, T1 keeps the `p_location_id` key `lot-locations` adds; 14, the invoice select's id is `draft-location`, not a `FIELD_IDS` entry; 15, design section 5 puts this rollback before any `lot-locations` rollback.
+  - Refused: 3 (AC-0006 needs no base function), 6 (no sole-writer rule to correct), 8 (T3 to T5 run one at a time), 9 (the security review ran; it is recorded above), 10 (the query matches the intent's read), 11 (the step had no rule asking for it), 12 (a test title is not an expectation).
+- **Choices after round 1, by the coordinating session (meat-ops-69) on the owner's delegation, 2026-12-07.**
+  - Production's "Check this batch" step gets a Location row after "Crew" while at least one location is loaded, reading the name or "No location yet" (AC-0033). Receiving and the invoice review have no confirm step that lists what will save, so they get nothing.
+  - The kill-line read counts every lot entered in the window, voided and reversed ones included, and adds a `placed_at_entry` column that tells an entry-time first move from a later Move (design section 6). Both `lots.created_at` and `production_batches.created_at` default to `now()` (`0001_init.sql`), and `lot_moves.moved_at` defaults to `now()` (`lot-locations` plan, Data & schema), so a first move written in the save's transaction carries its lot's created time; design section 3 keeps `moved_at` at that default.
+- Spec lint after the repairs: `lint-contract-item-alignment.py --no-since` 0 findings. No em dashes in the three files.
+
+### Review round 2
+
+Target: the round 1 repairs, at the sha256s in the review copy's `r2-fingerprints.txt` (spec `178a957d`, plan `65e24b80`, design `772eb8f8`, ledger `6efad520`), reviewed as the diff `r2-delta.diff`. Each finding below was checked against the cited code or text and accepted, so none went to adjudication.
+
+- **Security: Clean.** Its Not checked list names two points this spec leaves to others: whether the migration tooling runs each file as one transaction (the same pattern `crew_labor.sql` shipped with), and whether an operator can change a location's `id`, which `lot-locations` owns.
+- **Shaping (8 findings: 3 Concerns, 5 Nits) and adversarial (8 findings: 1 Blocker, 4 Concerns, 3 Nits).** Five were raised by both.
+  - AC-0004 now leaves out every `timestamptz` column, whoever fills it, and every column filled from a sequence. `production_batches.stock_seq` comes from `private.stock_change_seq`, a sequence no column owns, so `resetTestData`'s `restart identity` does not reset it (`20261019195238_zero_stock_average.sql` lines 42 to 46 and 83). The fixture's own created times also differ across T1's reset. Every column the base fills from the clock is `timestamptz`; the date columns that default to `current_date` are always sent.
+  - A lot's first move now has a `moved_at` equal to its lot's `created_at` (its batch's for a finished lot), which the kill-line read's `placed_at_entry` column relies on.
+  - AC-0008's invoice case now fails the date check on the second of two lines, so a location check inside the line loop fails it.
+  - Each form's AC-0021 browser test posts both an unknown id and text that is not an id.
+  - AC-0033 was split into AC-0033 (no Location row with no locations) and AC-0034 (the row after Crew and what it reads).
+  - The signatures row gives each overview place its own text. The Decision record row adds AC-0029 and AC-0032.
+  - Plan T2 now touches the three `actions.ts` files and wires the location list in as a required dependency, so its typecheck passes and no action can skip the check. A save with no location returns exactly the base's saved state, so the tests that pin whole saved results stay unchanged.
+  - This ledger's round 1 counts are corrected to 7 Concerns and 10 Nits.
+
+### Review round 3
+
+Target: the round 2 repairs, at the sha256s in the review copy's `r3-fingerprints.txt` (spec `6f3a1a4f`, plan `49b0c7fd`, design `772eb8f8`, ledger `cfe842f7`), reviewed as the diff `r3-delta.diff`. Security did not run: the delta changes no boundary, and its one boundary line makes the location list a required dependency, which tightens the check. Both reviewers confirmed every round 2 finding fixed. Each finding below was checked and accepted, so none went to adjudication.
+
+- **Shaping (3 Nits) and adversarial (3 Nits).** Two were raised by both.
+  - The four existing typed deps literals in the save-decision tests each gain a stand-in location list that throws if called; the plan names them and says this changes no expectation under AC-0028.
+  - This ledger's round 2 count of shared findings is corrected to five.
+  - AC-0004's explanatory clause after "every `timestamptz` column" is gone.
+  - The signatures row now also has the `supabase/migrations/` row name the nine-argument `produce_batch` in place of "the eight-argument `produce_batch`".
+
+### Review round 4
+
+Target: the round 3 repairs, at the sha256s in the review copy's `r4-fingerprints.txt` (spec `3cd5d470`, plan `63b7b792`, design `772eb8f8`, ledger `259b9f0d`), reviewed as the 56-line diff `r4-delta.diff`. Adversarial: Clean. Shaping and security did not run: the delta is four wording repairs that round 3's two reviewers asked for, and it changes no boundary.
+
+Finding trend: round 1, 34 findings (security 1, shaping 18, adversarial 15 with 8 sustained); round 2, 12 distinct (security Clean); round 3, 4 distinct Nits; round 4, Clean. No reviewer asked for the lock probe before approval, so AC-0009, AC-0010, and AC-0029 prove the lock order on the build's own stack after `lot-locations` merges.
+
+### Approval
+
+- 2026-12-07: the coordinating session (meat-ops-69) approved the spec, plan, and design on the owner's delegation, after checking the hashes spec `3cd5d470`, plan `63b7b792`, design `772eb8f8`, ledger `45d0229f`, and intent `2d144c2e`. It checked the three facts this spec takes from `lot-locations` against that build in `../meat-ops-lot-locations`: `locations_name_unique` on `lower(name)`, `moved_at timestamptz not null default now()`, and `test/db.ts` emptying `lot_moves` and `locations`. Spec status is Approved and plan status is Approved; `design.md` carries no status.
