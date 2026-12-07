@@ -322,10 +322,12 @@ it("AC-0009: the view runs as the caller", async () => {
 it("AC-0010: listStockLots returns every row past max_rows, ordered by code, draw_rank, and stock_id", async () => {
   const maxRows = Number(/^max_rows\s*=\s*(\d+)/m.exec(readFileSync("supabase/config.toml", "utf8"))?.[1]);
   expect(maxRows).toBeGreaterThan(0);
-  // Explicit lot numbers: generated ones can collide over this many receipts on one date.
+  // Explicit lot numbers, since generated ones can collide over this many receipts on one date. They run
+  // in reverse of entry order, so a read sorted by lot number instead of draw_rank fails the order check.
   await inOperatorTransaction(async (call) => {
     for (let i = 0; i <= maxRows; i++) {
-      const lot = numbered(receiveCall(RAW_TOM_ID, VENDOR_ID, 1, 1.68, "2026-06-01"), `L-MANY-${String(i).padStart(5, "0")}`);
+      const number = `L-MANY-${String(maxRows - i).padStart(5, "0")}`;
+      const lot = numbered(receiveCall(RAW_TOM_ID, VENDOR_ID, 1, 1.68, "2026-06-01"), number);
       const outcome = await call(lot);
       if (!outcome.ok) throw new Error(`receive_lot: ${outcome.error}`);
     }

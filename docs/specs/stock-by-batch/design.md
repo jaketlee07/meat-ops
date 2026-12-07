@@ -26,7 +26,7 @@ What is changing, and what baseline artifact does this delta assume?
 | Unchanged context | Link |
 | --- | --- |
 | Row-level security, operator check, view grants | `docs/architecture/overview.md` "Access model" |
-| The eight operations and their oldest-first draws | `SYSTEM-SPEC.md` §5, `supabase/migrations/20261018053447_receipt_corrections.sql`, `supabase/migrations/20261007181933_engine_hardening.sql` |
+| The eight operations and their oldest-first draws | `SYSTEM-SPEC.md` §5, `supabase/migrations/20261207031959_crew_labor.sql` (`produce_batch`), `supabase/migrations/20261018053447_receipt_corrections.sql`, `supabase/migrations/20261007181933_engine_hardening.sql` |
 | The other Today sections and their views | `docs/architecture/overview.md` "Areas and change guidance", `src/app/` row |
 | Migration order to the hosted project | `docs/architecture/overview.md` "The hosted project" |
 
@@ -44,7 +44,7 @@ Which elements and relationships are added, removed, or modified from the baseli
 | `listStockLots` (typed read in `src/lib/home.ts`) | added | new |
 | `readAllPages` (paging helper in `src/lib/trace.ts`, used by `trace.ts` and `production.ts`) | modified | `src/lib/trace.ts` |
 | Today page's read set (one `Promise.all` in `src/app/page.tsx`) | modified | overview `src/app/` row |
-| Stock list part in `src/app/home/` | added or modified (the spec settles which) | overview `src/app/` row |
+| Stock list part `src/app/home/stock-by-lot.tsx` | added | overview `src/app/` row |
 | `v_stock_lots` reads `lots`, `finished_goods`, `production_batches`, `products`, `vendors` | added | overview "Access model" |
 
 ```mermaid
@@ -81,14 +81,14 @@ The structural diagram answers one question at component zoom: what new path car
 
 - `v_stock_lots`, view: returns one row per raw lot or finished lot with lbs left above 0, with its draw rank and value at cost. It is a view because a value per lot is cost math, which §11 keeps in Postgres.
 - `listStockLots`, typed read: reads every row of the view through `readAllPages` and returns typed lines.
-- `readAllPages`, paging helper: reads pages of `PAGE_SIZE` (500) until it holds as many distinct keys as the exact count, retries once if the count changed mid-read, and then throws.
+- `readAllPages`, paging helper: reads pages of `PAGE_SIZE` (500) until it holds as many distinct keys as the exact count, retries once if the count changed mid-read, and then throws. A page read the database refuses throws at once, including one whose offset lies past a count that shrank below it (PostgREST answers HTTP 416, `PGRST103`).
 - Stock list part, server component: renders the lines through `src/lib/format.ts` and reads nothing.
 
 The module red-flag screen keeps four flags on purpose, each with what catches its misuse:
 
 - **Draw order in two homes:** the engine's `order by received_date, receipt_seq` and `order by produced_date, produced_seq`, and the view's `row_number()` over the same keys. The draw-order case in section 4, Contract and Invariant Change, catches drift.
 - **Value expression in two homes:** remaining lbs times current cost, in `v_stock_value` and in `v_stock_lots`. The value-agreement case in section 4 catches drift.
-- **Hand-synced view list in `test/home-figures.test.ts`:** `test/access.test.ts` covers the dangerous miss, because it walks every view in the catalog, and a view without `security_invoker` would show a non-operator rows.
+- **The view's own access checks in `test/stock-lots.test.ts`:** `test/access.test.ts` covers the dangerous miss, because it walks every view in the catalog, and a view without `security_invoker` would show a non-operator rows.
 - **Hand-synced `RELATIONS_AND_READS` in `test/home-reads.test.ts`:** nothing fails when an entry is missing, so the Build Mapping row for `listStockLots` is its only guard.
 
 ## 3. Runtime Change
@@ -149,8 +149,8 @@ Which contracts or invariants are introduced, changed, or retired by this change
 | Lbs agreement: per product, the sum of `lbs_left` equals `v_stock_on_hand.lbs_on_hand` | new | `SYSTEM-SPEC.md` §6 conservation | Holds while conservation holds. | Finished: the same column `v_stock_on_hand` sums. Raw: conservation, kept by `private.refresh_balance` after each raw operation, since `v_stock_on_hand` reads `inventory_balances.qty_on_hand`. | Vitest after receive, produce, sell, void, adjust, and reverse |
 | Value agreement: per kind, the sum of `value` equals `v_stock_value` raw and finished figures | new | `supabase/migrations/20261110031106_home_figures.sql` | Same expression, `remaining lbs times current cost`, unrounded. | View expression | Vitest, compared in SQL so no JavaScript sum is involved |
 | Draw order: `draw_rank` 1 is the next lot the engine draws for that product | new | `SYSTEM-SPEC.md` §5 | Holds while the engine's order keys stay `date, seq`. | `row_number()` over `stock_date, seq` per product | Vitest: for one raw and one finished product, seed one older-dated lot plus three lots on one date, entered so the `receipt_seq` or `produced_seq` order differs from `id` order. A batch and a sale, each sized to span ranks 1 to 3, draw them in `draw_rank` order, read from `production_batch_lots` and `sale_items`. |
-| Access: `security_invoker`; revoke all; select to `authenticated` and `service_role` | new | overview "Access model" | Same rule as the eight views. | Migration grants | `test/home-figures.test.ts` view list; `test/access.test.ts` catalog walk |
-| Complete read: up to 500 rows, `listStockLots` returns one consistent snapshot; above 500, every page agrees on the count and the keys are distinct, or it throws | new | `supabase/config.toml` line 18, `max_rows = 1000`; `readAllPages` in `src/lib/trace.ts` | The page shows its error view, never a short list. | `readAllPages` with `stock_id` as the key, ordered by `code, draw_rank, stock_id` | Vitest: 600 lots holding stock read whole in two pages; a count that changes on every page throws after one retry |
+| Access: `security_invoker`; revoke all; select to `authenticated` and `service_role` | new | overview "Access model" | Same rule as the eight views. | Migration grants | `test/stock-lots.test.ts` grants and `reloptions` checks; `test/access.test.ts` catalog walk |
+| Complete read: up to 500 rows, `listStockLots` returns one consistent snapshot; above 500, every page agrees on the count and the keys are distinct, or it throws | new | `supabase/config.toml` line 18, `max_rows = 1000`; `readAllPages` in `src/lib/trace.ts` | The page shows its error view, never a short list. | `readAllPages` with `stock_id` as the key, ordered by `code, draw_rank, stock_id` | Vitest in `test/stock-lots.test.ts`: `max_rows` + 1 (1,001) lots holding stock read whole in three pages; a 600-row stand-in whose count changes on every page throws after one retry |
 | `readAllPages(readPage, keyOf, what)` | widened | `src/lib/trace.ts` | `trace.ts`, `production.ts`, and the three AC-0135 cases in `test/sales-data.test.ts` pass `(row) => row.sale_item_id` and `"sale lines"`, so their behavior and message stay the same. | TypeScript signature | The AC-0135 cases, given the two added arguments, pass; `npm run typecheck` |
 | `StockLot` from `listStockLots`: `{ stockId, kind: "raw" \| "finished", productId, code, description, number, vendor: string \| null, stockDate, drawRank, lbsLeft, costPerLb, value }` | new | new | No current caller exists. | `kind` narrowing that throws on any other value; `vendor` kept nullable, and `required()` on every other column a view types as nullable, as `listStockOnHand` does | `npm run typecheck`; `test/home-reads.test.ts` |
 
@@ -170,7 +170,7 @@ Which contracts or invariants are introduced, changed, or retired by this change
 
 Three call sites shape the read and the view. The Today page adds `listStockLots(supabase)` to its `Promise.all` and passes the lines to the stock list part, which formats `lbsLeft` with `formatWeight`, `costPerLb` with `formatCostPerLb`, `value` with `formatMoney`, and `stockDate` with `formatDate` from `src/lib/format.ts`. `test/home-reads.test.ts` adds `["v_stock_lots", (client) => listStockLots(client)]` to `RELATIONS_AND_READS`, so a read whose grant is revoked throws rather than returning an empty list.
 
-The third call site is SQL in `test/home-figures.test.ts`: `select product_id, sum(lbs_left) from public.v_stock_lots group by product_id` compared with `v_stock_on_hand`, and `select kind, sum(value) ... group by kind` compared with `v_stock_value`. Those calls need `product_id`, `kind`, `lbs_left`, and `value` in the view, and the page needs `code` and `productId` to group lines under each product. The `vendor` column lets a person match a raw lot to a case in the cooler, which the intent's de-risk found possible on 2026-12-06.
+The third call site is SQL in `test/stock-lots.test.ts`: `select product_id, sum(lbs_left) from public.v_stock_lots group by product_id` compared with `v_stock_on_hand`, and `select kind, sum(value) ... group by kind` compared with `v_stock_value`. Those calls need `product_id`, `kind`, `lbs_left`, and `value` in the view, and the page needs `code` and `productId` to group lines under each product. The `vendor` column lets a person match a raw lot to a case in the cooler, which the intent's de-risk found possible on 2026-12-06.
 
 ## 5. Data/State Migration
 
@@ -201,9 +201,9 @@ Which quality attributes could regress because of this change, and how do we ver
 | Attribute at risk | Baseline target | Stimulus that could regress it | Verification |
 | --- | --- | --- | --- |
 | Data integrity | §6 conservation; Today figures from the database | The list disagrees with stock on hand, or ranks a lot the engine does not draw next | The lbs, value, and draw-order Vitest cases in section 4 |
-| Completeness | Every read fails loudly (`src/lib/home.ts` header) | More than 1000 lots hold stock, so a single PostgREST read would return a short list | The 600-lot and changing-count Vitest cases in section 4 |
+| Completeness | Every read fails loudly (`src/lib/home.ts` header) | More than 1000 lots hold stock, so a single PostgREST read would return a short list | The 1,001-lot and changing-count Vitest cases in section 4 |
 | Consistency above 500 lots | One snapshot per read | A save that keeps the row count lands between two page reads, such as a batch that empties one raw lot and makes one finished lot | Accepted risk, owner's choice on 2026-12-06: Today can skip one lot and show one stale lot, with no error, until the next reload. Only two users exist, so such a save is unlikely. |
-| Access | anon reads nothing; a non-operator reads no row (`test/access.test.ts` AC-0001, AC-0002) | A later `create or replace view` drops `security_invoker` | `test/access.test.ts` walks every view; `test/home-figures.test.ts` checks `reloptions` |
+| Access | anon reads nothing; a non-operator reads no row (`test/access.test.ts` AC-0001, AC-0002) | A later `create or replace view` drops `security_invoker` | `test/access.test.ts` walks every view; `test/stock-lots.test.ts` checks `reloptions` |
 | Today page speed | Each request ends within the 10-second client limit; `authenticated` has an 8-second statement timeout | A slow window over many lots | A probe of the page's real read over 1000 seeded lots holding stock on the local stack: two requests (select, order by `code`, `draw_rank`, `stock_id`, range of 500, exact count). Pass: each request under 100 ms. |
 | Screen rules and costing | `test/e2e/home.spec.ts` contrast, axe, focus; golden costing suite | A new section breaks layout or rules; a migration touches engine math | `npm test` green, including `npm run test:costing` |
 | Truth about the cooler | Intent `stock-by-batch` accepted risk, 2026-12-06 | The floor takes a newer case, so rank 1 sits in the ledger but not the cooler | Spec copy says the list shows the order the ledger uses; the cooler spot check in the intent's validation hook |
@@ -216,12 +216,12 @@ Where does each changed element map to in source, build, and deployment, and how
 
 | Semantic element | Change type | Source owner | Build unit | Deployable | Verification |
 | --- | --- | --- | --- | --- | --- |
-| `v_stock_lots` | new | `supabase/migrations/` | new migration file | local stacks, hosted project | `test/home-figures.test.ts` new cases and view list; `test/access.test.ts` |
+| `v_stock_lots` | new | `supabase/migrations/` | new migration file | local stacks, hosted project | `test/stock-lots.test.ts`; `test/access.test.ts` |
 | View row type | modified | `src/lib/database.types.ts` | `npm run gen:types` | Next.js app build | `npm run typecheck` |
 | `listStockLots`, `StockLot` | new | `src/lib/home.ts` | app | Next.js app build | `test/home-reads.test.ts` |
 | `readAllPages` | modified | `src/lib/trace.ts`, with callers in `src/lib/trace.ts`, `src/lib/production.ts`, and `test/sales-data.test.ts` | app | Next.js app build | `test/sales-data.test.ts`; the new paging cases |
-| Today read set | modified | `src/app/page.tsx` | app | Next.js app build | `test/e2e/home.spec.ts` |
-| Stock list part | added or modified (the spec settles which) | `src/app/home/` | app | Next.js app build | `test/e2e/home.spec.ts` |
+| Today read set | modified | `src/app/page.tsx` | app | Next.js app build | `test/home-reads.test.ts` source check; `test/e2e/home.spec.ts` section order |
+| Stock list part | added | `src/app/home/stock-by-lot.tsx` | app | Next.js app build | `test/e2e/stock-by-lot.spec.ts` |
 | Architecture and spec docs | modified | `docs/architecture/overview.md` (migrations row, Access model view list, `src/app/` row, `src/lib/` row, `test/` row, `test/e2e/` row), `SYSTEM-SPEC.md` §4 | docs | none | review |
 
 The build mapping keeps every unit it has today. The only new build step is regenerating types after the migration, which `AGENTS.md` already names as `npm run gen:types`.

@@ -19,11 +19,12 @@ const ROW = "stock-table:grid stock-table:items-center stock-table:gap-x-3 stock
 
 // A pair is a row in a card: the label, then the value, which drops under the label when the two do not
 // share a line. In the table the pair is two grid cells' worth of nothing: the label stays in the page,
-// hidden visually, and the value is the cell. Figures read right in both looks. Every value but the vendor
-// stays on one line; a vendor name wraps.
+// hidden visually, and the value is the cell. Figures read right in both looks. A vendor name wraps. Every
+// other value stays on one line, except that in the table a value that outgrows its cell, as under a reader's
+// larger text spacing, wraps inside that cell rather than running over the next one.
 const PAIR = "flex flex-wrap items-baseline justify-between gap-x-4 py-1.5 stock-table:contents";
 const LABEL = "text-sm text-ink-secondary stock-table:sr-only";
-const VALUE = "whitespace-nowrap text-base font-medium tabular-nums stock-table:min-w-0 stock-table:py-1.5 stock-table:text-sm stock-table:font-normal";
+const VALUE = "whitespace-nowrap text-base font-medium tabular-nums stock-table:min-w-0 stock-table:whitespace-normal stock-table:break-words stock-table:py-1.5 stock-table:text-sm stock-table:font-normal";
 const WRAPPING_VALUE = "min-w-0 break-words text-right text-base font-medium stock-table:py-1.5 stock-table:text-left stock-table:text-sm stock-table:font-normal";
 
 type Pair = readonly [label: string, value: string, figure: boolean];

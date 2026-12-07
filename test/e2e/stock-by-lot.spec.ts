@@ -293,6 +293,40 @@ test.describe("layout", () => {
   });
 });
 
+// WCAG 1.4.12 (Text Spacing, AA): line height 1.5, letter spacing 0.12em, word spacing 0.16em, and paragraph
+// spacing 2em, set over the page's own styles, as a reader's style sheet or extension would set them.
+const TEXT_SPACING = `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+p { margin-bottom: 2em !important; }`;
+
+test.describe("text spacing", () => {
+  test("WCAG 1.4.12: with text spacing raised, each value in the table look stays inside its own cell", async ({ page }) => {
+    await receive(RAW_TOM_ID, 1800000, 1.68);
+    await receive(RAW_TOM_ID, "1234567.891", 1.68);
+    await receive(RAW_TOM_ID, 500, 1.8);
+    await produce(1800000, "1386000.123");
+    await openToday(page);
+    await setLook(page, 1280, 16);
+    // The header line shows only in the table look, so this proves the case runs on the table.
+    await expect(stockByLot(page).locator("h3 + div").first()).toBeVisible();
+    await page.addStyleTag({ content: TEXT_SPACING });
+    await setLook(page, 1280, 16);
+    const outside = await stockByLot(page)
+      .locator("dl dd")
+      .evaluateAll((values) =>
+        values.flatMap((value) => {
+          const box = value.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(value);
+          const rects = [...range.getClientRects()];
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          return left < box.left - 0.5 || right > box.right + 0.5 ? [(value.textContent ?? "").trim()] : [];
+        }),
+      );
+    expect(outside).toEqual([]);
+  });
+});
+
 test.describe("page state", () => {
   test("AC-0023: / has no page-state violation with raw and finished lots of more than one product listed", async ({
     page,
