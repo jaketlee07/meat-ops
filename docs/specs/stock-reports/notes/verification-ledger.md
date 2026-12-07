@@ -116,3 +116,12 @@ Checks after the fixes (2026-12-07, stack B):
 - The pre-fix full run (`E2E_PORT=3200 npm test`) passed: 1,210 Vitest tests in 65 files and 1,344 browser tests in 13.8 min.
 - `test/raw-cost-report.test.ts`, `test/reports.test.ts`, and `test/access.test.ts` pass after the fixes: 34 tests. `npm run typecheck` passes.
 - The strengthened tests catch the wrong functions the quality review named. On stack B, a `create or replace` that counted voided period receipts in every figure and in which products show, while still leaving them out of `receipts`, failed AC-0001 and AC-0002. One that put the highest receipt's vendor and date beside the lowest cost failed the new AC-0006 test only. The migration's own function was then restored, its body's md5 matched the migration's (`c1f8fe5d...`), and all 17 tests passed.
+
+### T5: the full run and the test diff
+
+- Rebased onto `origin/main` at `cb43764` on 2026-12-07, which holds #71 (`8e534b0`, `sale-invoice`) and #72 (`stock-by-batch`). No conflict. The migration list did not change, so stack B kept this folder's migrations and needed no reset. `docs/architecture/overview.md` keeps both the branch's rows and #73's added sentence in "Re-check after a push".
+- AC-0039, read on 2026-12-07 from the branch point with `origin/main` (`cb43764`): `git diff origin/main...HEAD -- test/` changes 7 files. The four new files are `test/raw-cost-report.test.ts`, `test/reports.test.ts`, `test/e2e/reports.spec.ts`, and `test/e2e/reports-page.ts`. In the three existing files every line is an addition except one comment line reworded:
+  - `test/access.test.ts`: the operator fixture's `raw_cost_report` call with its `expect(...).toBeNull()` and `exercised.add`, and the argument map entry. These are a fixture call and a list entry.
+  - `test/db.ts`: `"raw_cost_report"` in `OperationName`, `p_from` and `p_to` in `PARAM_TYPES`, and the `readOnly` option on `inOperatorTransaction`, whose comment gained a sentence. No assertion changed.
+  - `test/global-setup.ts`: the restore of the function's EXECUTE grant after a killed run.
+  `git status --short test/` is empty. No expectation in an existing test file changed, so no Ask first approval was needed.
