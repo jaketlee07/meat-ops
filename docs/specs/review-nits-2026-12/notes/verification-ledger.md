@@ -289,3 +289,34 @@ The coordinating session (meat-ops-69) agreed on the owner's delegation that the
 ### Rebase onto main 8c3c631 and the full suite (2026-12-07)
 
 - PR #84 (`lot-location-at-entry`) merged as 8c3c631 and #85 showed as conflicting, so the coordinating session asked for this rebase. Only `docs/architecture/overview.md` conflicted (on the T9 commit and the round 1 docs commit); it is main's version plus this branch's nine row edits, checked byte for byte by a script. Guarded stack A reset (the first try stopped at "Initialising schema" with "error running container: exit 1"; the retry finished and applied `20261207190448_lot_location_at_entry.sql`), then `npm run gen:types`: `src/lib/database.types.ts` unchanged; `npm run typecheck` passed. Delta round 3, adversarial-reviewer on the rebase and on #84's form changes against this branch's tests: clean (main folder `.context/reviews/rn-build/round3-adversarial.md`, 7a4249de). Full run on eada953, after the folder check, slot fix use 6, and the nudge prep: `npm test` exit 0 after 1,810 s; Vitest 73 files, 1,378 tests; browser 1,467 passed in 28.3 min, none failed or flaky.
+
+## Close-out (2026-12-07)
+
+PR #85 merged at 2026-12-07T20:53:28Z (14:53 in America/Chicago) as `7f9a7f0`. Each Durable Outputs row was read against `main` at `ea837c5`:
+
+- The shell and its pages: the overview's `src/app/` row says each page's and error view's title is its heading and " - Meat Ops", the not-allowed view's is "Not allowed - Meat Ops", and `/sign-in`'s is "Sign in - Meat Ops"; every head names the installed app "Meat Ops" through the `apple-mobile-web-app-title` meta alone; a page below a menu entry marks that entry with `aria-current="true"`, drawn as the current page's link is; Menu's cards show the list price at weight 500, as the table does; and Recent receipts keeps the lot number directly under its date however many lines the vendor takes.
+- The suites: the `test/` row names `number-text.test.ts`, and the `test/e2e/` row names `review-nits.spec.ts` and what it covers.
+- The test guard: the `test/` row and `AGENTS.md`'s "Run two folders' tests at once" both name the new refusals, the three `supabase/` file checks before the Supabase CLI runs and the rest after it, including the `postgresql://` or `postgres://` scheme.
+- The superseded criterion: `docs/specs/stock-reports/spec.md`'s `Status` line is the Durable Outputs text word for word.
+- The invoice title hand-off: `docs/product/intents/customer-invoices.md` says the invoice page's title is now "Invoice - Meat Ops", from this spec, and that a title naming the invoice stays open.
+- The decision record: the title form, the `aria-current="true"` mark and its look, and the card price weight are current behavior in the `src/app/` row; the guard failing closed is in the `test/` row and `AGENTS.md`; Ask's status space staying is recorded in `ask-your-data-review-nits` and `polish-tables-status-review-nits`.
+- Intent closeout, as the row lists: `lot-count-and-write-off-review-nits`, `labor-cost-per-batch-review-nits`, `app-hosting-review-nits`, `ask-your-data-review-nits`, and `local-ports-review-nits` are Fulfilled, each with a Closure section and each item marked with the criteria that settled it. `sale-invoice-review-nits` (the menu marking and page titles settled, the Invoice link names dropped, the row height open), `polish-tables-status-review-nits` (the Menu card price, three-line vendor, switch test, Try again, and repeated check settled, Ask's status space decided to stay, six items open, plus the container-threshold Follow-on), and `parallel-builds-review-nits` (the three CLI forms settled, with the wider forms the guard refuses; the `AGENTS.md` other-project check open; plus the other-env-files Follow-on) stay Draft.
+- Reusable learning: not captured. The project-knowledge store refused captures in earlier sessions (`staged_dual_writer`); this build's lessons went to the session memory.
+
+The one Assumption (the order of this branch and `lot-locations`) settled when both merged; the overview rows were re-applied over `lot-locations`, `trace-lot-location`, and `lot-location-at-entry` in three rebases.
+
+A fact from the last rebase: the first guarded `supabase db reset` on stack A after rebasing onto `8c3c631` stopped at "Initialising schema" with "error running container: exit 1"; the retry finished and applied `20261207190448_lot_location_at_entry.sql`, and a `gen:types` taken between the two was thrown away.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+
+- To `stock-reports-review-nits` (Draft): the `test/e2e/reports.spec.ts:60` comment that still cites stock-reports AC-0021 (adversarial, round 1, Nit 1, refuted by the adjudicator under AC-0032); the overview's "All eleven pages" count that leaves out `/reports` (adversarial, round 1, Not checked).
+- To `parallel-builds-review-nits` (Draft): the network check's port, which is the `DB_URL`'s own and not `pg`'s last `port` parameter, and whether the Supabase CLI echoes another env file's text when it cannot parse it (security, round 1, Not checked).
+- To `polish-tables-status-review-nits` (Draft): AC-0020's Try again press racing PostgREST's schema cache reload, possible and not observed (quality, round 1, Not checked).
+- To `sale-invoice-review-nits` (Draft): how a screen reader announces the new page titles on a client navigation, and how it reads the "/lb" piece, both reported and not measured (frontend, round 1, Not checked).
+- To `local-stack-catalog-bloat` (Draft), as a dated sighting: the two Vitest timeouts with 300,297 dead `pg_class` rows after a full run, and the base run's two failures with 189,899.
+- Already at home: the Next.js 16.4.2 agent check that stops every other `next build` is line 16 of `docs/product/intents/next-advisory-upgrade.md` (from PR #81), so it gets no new entry.
+- Left with no follow-on: the list reporter does not print AC-0004's path annotation, and with today's `submit` guard the check step does not reopen; at 1280 px with 20 px text the Stock and prices card is one column, as the container threshold intends; `measureCells` in `test/e2e/look-checks.ts` still reads the first text node's first word, which holds with the "/lb" piece.
+
+`docs/lifecycle/review-nits-2026-12.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-review-nits` holds nothing this ledger cites: the review reports are in the main folder's ignored `.context/reviews/rn-build/` (with the spec-stage ones in `.context/reviews/rn-spec/`), which stay until the day-30 review. The coordinating session chose to remove the build folder once this close-out merges.
