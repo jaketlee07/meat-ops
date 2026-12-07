@@ -8,6 +8,7 @@
 - **Maturity:** brownfield
 - **Related intents:** capability:warehouse-locations
 - **Shaping-reviewed:** 2026-12-06
+- **Decomposed:** 2026-12-07 children
 
 ## Outcome
 
@@ -92,7 +93,26 @@ validation_hook:
 
 ## Projection
 
-- Break it into feature intents with `intent decompose`, likely together with `warehouse-locations`.
+- Decomposed into feature intents on 2026-12-07, together with `warehouse-locations` (see Decomposition).
+
+## Decomposition
+
+The coordinating session (meat-ops-69) approved this cut on the owner's delegation on 2026-12-07.
+
+- **`batch-in-production`** (feature, engine): the owner starts a batch when work begins, and it shows as in production until finishing records its finished lbs and makes its finished lot. A batch entered after it is made still saves in one step.
+- **`batch-stages`** (feature, engine, depends on `batch-in-production`): the owner keeps a stage list in the app, records each in-production batch's move to its next stage with the time and who recorded it, and sees each batch's current stage on the Today page.
+- **Parked: `batch-labels-and-scanning`.** No intent file until its questions are answered: phone camera or handheld scanner? What prints labels? Does scanning a delivery replace Receiving's form and invoice reading, or sit beside them? Do "incoming batches" mean dock deliveries? It would depend on `batch-stages` and `lot-locations`, since a scan that moves a lot calls `lot-locations`' move operation.
+- **Parked: `floor-sign-in`** (staff accounts or a shared signed-in floor device). It is this intent's kill-condition question, and it adds users beyond the MVP's two (SYSTEM-SPEC §10).
+
+Engine order, one engine build at a time: `lot-locations` and `lot-location-at-entry` (from `warehouse-locations`), then `batch-in-production`, then `batch-stages`. Both children are framed now. Their specs and builds wait until the business owner's floor sign-in answer clears the kill line in De-risk.
+
+### Decomposition decisions
+
+- Starting and finishing a batch is its own slice, because it already answers "what's currently in production, what's finished" with no stages. Stages add "what phase the batch is at" on top.
+- Both buildable children use the recorded defaults: only today's two accounts record a move, and the stage list is the owner's own data. Neither needs the sign-in answer or the real stages to be built.
+- Specs as well as builds wait for the sign-in answer. A spec pins a base commit and file lines, so one written now goes stale, and the work is wasted if the bet dies. The frames are cheap, and they help the owner's conversation with the business owner.
+- `architect-design` was skipped at this level, because the cut does not depend on the engine design. It is offered at `batch-in-production`'s spec, scoped to whether raw lots are consumed and costed at start or at finish.
+- Labels and scanning, and floor sign-in, are parked rather than cut, since each needs facts only the business owner has.
 
 ## Source
 
