@@ -1,20 +1,32 @@
 import { Client } from "pg";
 import { createTypedClient } from "../src/lib/supabase.js";
-import { ownStackRefusal, readOwnStackFile, resolveStackEnv, stackEnvIsSet } from "./env.js";
+import {
+  ownStackFileRefusal,
+  ownStackLocalExists,
+  ownStackRefusal,
+  readOwnStackFile,
+  readRootEnv,
+  resolveStackEnv,
+  stackEnvIsSet,
+} from "./env.js";
 import { localStackRefusal, realRunner } from "./network.js";
 import { NON_OPERATOR_EMAIL, OPERATOR_EMAIL, PASSWORD_OPERATOR_EMAIL, TEST_PASSWORD } from "./users.js";
 
-// Runs once before the suites. The localhost guard in resolveStackEnv runs
-// first, then the own-stack check and the network check, before anything below
-// writes. Then it creates an operator, a non-operator user, and a second
+// Runs once before the suites. The own-stack file checks run first, before
+// resolveStackEnv runs the Supabase CLI, whose errors print file text. Then the
+// localhost guard in resolveStackEnv, the own-stack check, and the network check
+// run, before anything below writes. Then it creates an operator, a non-operator user, and a second
 // operator (for the password test) through the admin API (service-role key,
 // setup only), and puts both operators on the allowlist through pg. Every step can be repeated: an existing user is found
 // and its password reset, and the allowlist insert skips rows already there.
 // (`supabase db reset` wipes auth users, so the next run creates them again.)
 export default async function setup(): Promise<void> {
+  const ownStackFile = readOwnStackFile();
+  const fileRefusal = ownStackFileRefusal(ownStackFile, ownStackLocalExists());
+  if (fileRefusal) throw new Error(fileRefusal);
   const fromEnvironment = stackEnvIsSet();
   const env = resolveStackEnv();
-  const wrongStack = ownStackRefusal(readOwnStackFile(), env, fromEnvironment);
+  const wrongStack = ownStackRefusal(ownStackFile, env, fromEnvironment, readRootEnv());
   if (wrongStack) throw new Error(wrongStack);
   const refusal = localStackRefusal({
     platform: process.platform,

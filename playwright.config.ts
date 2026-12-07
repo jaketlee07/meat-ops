@@ -1,7 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 import { privilegedVariableNames } from "./src/privileged-env";
 import { APP_TIME_ZONE } from "./test/e2e/app-time";
-import { e2ePort, namesOwnStack, ownStackRefusal, readOwnStackFile, resolveStackEnv, stackEnvIsSet } from "./test/env";
+import {
+  e2ePort,
+  namesOwnStack,
+  ownStackFileRefusal,
+  ownStackLocalExists,
+  ownStackRefusal,
+  readOwnStackFile,
+  readRootEnv,
+  resolveStackEnv,
+  stackEnvIsSet,
+} from "./test/env";
 import { localStackRefusal, realRunner } from "./test/network";
 
 // Run this suite through `npm run test:e2e`. On Node 22.17 with Playwright 1.64,
@@ -13,6 +23,10 @@ const HOST = "127.0.0.1";
 // Set E2E_PORT to run this suite beside another folder's run; 3100 when unset.
 // A folder on its own stack (supabase/.env) must set it.
 const ownStackFile = readOwnStackFile();
+// The own-stack file checks come before anything runs the Supabase CLI, whose
+// errors print file text.
+const fileRefusal = ownStackFileRefusal(ownStackFile, ownStackLocalExists());
+if (fileRefusal) throw new Error(fileRefusal);
 const PORT = e2ePort(process.env.E2E_PORT, namesOwnStack(ownStackFile));
 
 // The fake model service listens on the next port up, the spare app that the
@@ -34,7 +48,7 @@ const ANTHROPIC_TEST_AUTH_TOKEN = "sk-ant-test-auth-token-sentinel";
 // again in every worker, so the checks run there too.
 const stackFromEnvironment = stackEnvIsSet();
 const stack = resolveStackEnv();
-const wrongStack = ownStackRefusal(ownStackFile, stack, stackFromEnvironment);
+const wrongStack = ownStackRefusal(ownStackFile, stack, stackFromEnvironment, readRootEnv());
 if (wrongStack) throw new Error(wrongStack);
 const refusal = localStackRefusal({
   platform: process.platform,
