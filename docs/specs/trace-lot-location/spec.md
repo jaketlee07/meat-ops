@@ -1,6 +1,6 @@
 # Spec: trace-lot-location
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `trace-lot-location` delivery contract in the intent [`docs/product/intents/trace-lot-location.md`](../../product/intents/trace-lot-location.md) and its parent [`docs/product/intents/warehouse-locations.md`](../../product/intents/warehouse-locations.md); the choices the coordinating session (meat-ops-69) made on the owner's delegation on 2026-12-07, recorded in the intent's Decomposition decisions; the hard rules in [`AGENTS.md`](../../../AGENTS.md); the lot-locations spec's criteria for `v_lot_locations`, for its access, and for a page with no location loaded ([`docs/specs/lot-locations/spec.md`](../lot-locations/spec.md)); the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)
@@ -88,42 +88,42 @@ In these criteria, a location's name is made up, and the sale fixture is `saleFi
 
 ### With no location loaded
 
-- [ ] **AC-0001.** With no row in `locations`, and lot B holding lbs with finished stock on hand from it, lot B's trace shows no "Location" label and no "No location yet" text, and at 600 px wide and the default text size, "Finished stock on hand from this lot" reads as a table under a header line that reads "Batch number", "Product", "Made", "Lbs on hand".
+- [x] **AC-0001.** With no row in `locations`, and lot B holding lbs with finished stock on hand from it, lot B's trace shows no "Location" label and no "No location yet" text, and at 600 px wide and the default text size, "Finished stock on hand from this lot" reads as a table under a header line that reads "Batch number", "Product", "Made", "Lbs on hand".
 
 ### The raw lot
 
-- [ ] **AC-0002.** With at least one location, a raw lot with lbs left shows a fact labelled "Location" directly after "Raw on hand", whose value is the `location` that `v_lot_locations` gives for that lot: with Cooler A and Freezer loaded, after lot B moves to Cooler A and then to Freezer, lot B's trace reads Location "Freezer".
-- [ ] **AC-0003.** With at least one location, a raw lot with lbs left and no move shows "No location yet" as its Location.
-- [ ] **AC-0004.** With at least one location, a raw lot with no lbs left shows no Location fact, so its facts end with "Raw on hand": both for a lot moved to Cooler A and then set to 0 lbs with `adjust_lot`, and for a lot moved to Cooler A and then voided with `void_receipt`.
+- [x] **AC-0002.** With at least one location, a raw lot with lbs left shows a fact labelled "Location" directly after "Raw on hand", whose value is the `location` that `v_lot_locations` gives for that lot: with Cooler A and Freezer loaded, after lot B moves to Cooler A and then to Freezer, lot B's trace reads Location "Freezer".
+- [x] **AC-0003.** With at least one location, a raw lot with lbs left and no move shows "No location yet" as its Location.
+- [x] **AC-0004.** With at least one location, a raw lot with no lbs left shows no Location fact, so its facts end with "Raw on hand": both for a lot moved to Cooler A and then set to 0 lbs with `adjust_lot`, and for a lot moved to Cooler A and then voided with `void_receipt`.
 
 ### Finished stock on hand
 
-- [ ] **AC-0005.** With at least one location, each item in "Finished stock on hand from this lot" shows a pair labelled "Location" after "Lbs on hand", whose value is the `location` that `v_lot_locations` gives for that finished lot, or "No location yet" when it gives none: with batch 1's finished lot moved to Cooler A, lot B's list reads `[<batch 1>, "502 Smoked Turkey Drums Tom", "Oct 6, 2026", "4,620 lbs", "Cooler A"]`, then `[<batch 2>, "502 Smoked Turkey Drums Tom", "Oct 7, 2026", "770 lbs", "No location yet"]`.
-- [ ] **AC-0006.** With at least one location, at 1280 px and the default text size, "Finished stock on hand from this lot" reads as a table under a header line that reads "Batch number", "Product", "Made", "Lbs on hand", "Location".
+- [x] **AC-0005.** With at least one location, each item in "Finished stock on hand from this lot" shows a pair labelled "Location" after "Lbs on hand", whose value is the `location` that `v_lot_locations` gives for that finished lot, or "No location yet" when it gives none: with batch 1's finished lot moved to Cooler A, lot B's list reads `[<batch 1>, "502 Smoked Turkey Drums Tom", "Oct 6, 2026", "4,620 lbs", "Cooler A"]`, then `[<batch 2>, "502 Smoked Turkey Drums Tom", "Oct 7, 2026", "770 lbs", "No location yet"]`.
+- [x] **AC-0006.** With at least one location, at 1280 px and the default text size, "Finished stock on hand from this lot" reads as a table under a header line that reads "Batch number", "Product", "Made", "Lbs on hand", "Location".
 
 ### Other results
 
-- [ ] **AC-0007.** With at least one location, and every raw lot and finished lot holding stock moved to one, a sale's trace and the raw lot finder's list each show no "Location" label, no "No location yet" text, and no location's name.
+- [x] **AC-0007.** With at least one location, and every raw lot and finished lot holding stock moved to one, a sale's trace and the raw lot finder's list each show no "Location" label, no "No location yet" text, and no location's name.
 
 ### Layout and page state
 
-- [ ] **AC-0008.** With a location named "Overflowblastfreezerholdingareabackdocks" (40 letters, no space) recorded for lot B and for a finished lot on hand from it, at 390 px, 1024 px, and 1280 px, at the default text size and with the browser's text size at 20 px, each location name in lot B's trace shows whole inside the element that holds it, wrapping onto more lines rather than overflowing it or being cut off.
-- [ ] **AC-0018.** At 1280 px and the default text size, a lot trace's facts run in three columns. There, in AC-0008's case, each of lot B's fact values, Location included, shows whole inside the card, and a lot trace with no Location fact, whether or not a location is loaded, keeps its six facts where they sit today: Raw product, Received, and Cost per lb on the first row, and Vendor, Weight received, and Raw on hand on the second.
-- [ ] **AC-0009.** In AC-0008's cases, `/trace` does not scroll sideways.
-- [ ] **AC-0010.** In AC-0008's case, with the `TEXT_SPACING` overrides in `test/e2e/stock-by-lot.spec.ts` (WCAG 1.4.12), at the default text size, both at 1280 px and at the narrowest whole-pixel viewport width at which the header line of "Finished stock on hand from this lot" shows, each value in that list stays inside its own cell.
-- [ ] **AC-0011.** In AC-0010's cases, no run of digits, commas, and points in that list splits across lines.
-- [ ] **AC-0012.** The browser suite's page-state check (`checkPageState`) reports no violation on lot B's trace with its Location fact and a finished stock list with locations showing.
+- [x] **AC-0008.** With a location named "Overflowblastfreezerholdingareabackdocks" (40 letters, no space) recorded for lot B and for a finished lot on hand from it, at 390 px, 1024 px, and 1280 px, at the default text size and with the browser's text size at 20 px, each location name in lot B's trace shows whole inside the element that holds it, wrapping onto more lines rather than overflowing it or being cut off.
+- [x] **AC-0018.** At 1280 px and the default text size, a lot trace's facts run in three columns. There, in AC-0008's case, each of lot B's fact values, Location included, shows whole inside the card, and a lot trace with no Location fact, whether or not a location is loaded, keeps its six facts where they sit today: Raw product, Received, and Cost per lb on the first row, and Vendor, Weight received, and Raw on hand on the second.
+- [x] **AC-0009.** In AC-0008's cases, `/trace` does not scroll sideways.
+- [x] **AC-0010.** In AC-0008's case, with the `TEXT_SPACING` overrides in `test/e2e/stock-by-lot.spec.ts` (WCAG 1.4.12), at the default text size, both at 1280 px and at the narrowest whole-pixel viewport width at which the header line of "Finished stock on hand from this lot" shows, each value in that list stays inside its own cell.
+- [x] **AC-0011.** In AC-0010's cases, no run of digits, commas, and points in that list splits across lines.
+- [x] **AC-0012.** The browser suite's page-state check (`checkPageState`) reports no violation on lot B's trace with its Location fact and a finished stock list with locations showing.
 
 ### Reads
 
-- [ ] **AC-0013.** When the database refuses the operator's read of `locations` or of `v_lot_locations`, a raw lot's trace shows Trace's error view, with the heading "Trace" and "Couldn't load this page.", and no lot facts.
-- [ ] **AC-0014.** With select on `locations` and on `v_lot_locations` revoked from `authenticated`, Ask's answer for the sales from lot B (the `lot_sales` query) returns the same text it returns with both granted.
+- [x] **AC-0013.** When the database refuses the operator's read of `locations` or of `v_lot_locations`, a raw lot's trace shows Trace's error view, with the heading "Trace" and "Couldn't load this page.", and no lot facts.
+- [x] **AC-0014.** With select on `locations` and on `v_lot_locations` revoked from `authenticated`, Ask's answer for the sales from lot B (the `lot_sales` query) returns the same text it returns with both granted.
 
 ### Regressions
 
-- [ ] **AC-0015.** The full suite passes, run as `AGENTS.md` gives for the folder's stack, the golden costing suite included.
-- [ ] **AC-0016.** Read from the branch point with `main`, no file under `supabase/migrations/` is added or changed.
-- [ ] **AC-0017.** Read from the branch point with `main`, tracked and untracked, no expectation in an existing test file changes. A test added to an existing file is not a changed expectation.
+- [x] **AC-0015.** The full suite passes, run as `AGENTS.md` gives for the folder's stack, the golden costing suite included.
+- [x] **AC-0016.** Read from the branch point with `main`, no file under `supabase/migrations/` is added or changed.
+- [x] **AC-0017.** Read from the branch point with `main`, tracked and untracked, no expectation in an existing test file changes. A test added to an existing file is not a changed expectation.
 
 ## Follow-ons
 
@@ -131,6 +131,5 @@ none
 
 ## Assumptions
 
-- Technical: `lot-locations` is approved at `aa101a6` and not yet built: this contract rests on its approved `v_lot_locations`, the view's access, `move_lot` and its refusals, and its test reset, which empties `locations` and `lot_moves`. An amendment there that changes any of these changes the criteria here (settled by: the lot-locations build and its approver).
 - Technical: experience-design pack not installed: design intent for this surface is ungrounded. Trace's existing lists and Today's "Stock by lot" stand in.
 - Product: how many finished lots one raw lot feeds is unknown until the real data loads: how long the finished stock list grows in a real recall is ungrounded.

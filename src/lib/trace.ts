@@ -54,6 +54,8 @@ export interface LotSale {
 }
 
 export interface LotFinishedStock {
+  // The finished_goods id, which v_lot_locations names as a finished lot's stock_id.
+  id: string;
   batchNumber: string;
   productCode: string;
   product: string;
@@ -63,6 +65,8 @@ export interface LotFinishedStock {
 
 export interface LotTrace {
   lot: {
+    // The lots id, which v_lot_locations names as a raw lot's stock_id.
+    id: string;
     lotNumber: string;
     rawCode: string;
     rawProduct: string;
@@ -283,13 +287,14 @@ export async function getLotTrace(client: TypedClient, lotNumber: string): Promi
   if (batchIds.length > 0) {
     const stock = await client
       .from("finished_goods")
-      .select("produced_date, lbs_remaining, production_batches(batch_number), products(code, description)")
+      .select("id, produced_date, lbs_remaining, production_batches(batch_number), products(code, description)")
       .in("batch_id", batchIds)
       .gt("lbs_remaining", 0)
       .order("produced_date")
       .order("produced_seq");
     if (stock.error) throw new Error(`getLotTrace failed: ${stock.error.message}`);
     finishedStock = stock.data.map((row) => ({
+      id: row.id,
       batchNumber: row.production_batches.batch_number,
       productCode: row.products.code,
       product: row.products.description,
@@ -300,6 +305,7 @@ export async function getLotTrace(client: TypedClient, lotNumber: string): Promi
 
   return {
     lot: {
+      id: lot.id,
       lotNumber: lot.lot_number,
       rawCode: lot.products.code,
       rawProduct: lot.products.description,
@@ -316,4 +322,39 @@ export async function getLotTrace(client: TypedClient, lotNumber: string): Promi
     sales,
     finishedStock,
   };
+}
+
+export interface LotLocations {
+  // False while `locations` holds no row: Trace then shows no location text at all.
+  loaded: boolean;
+  // The raw lot's latest location name, or null when it was never moved.
+  lot: string | null;
+  // The latest location name of each finished lot the trace lists that was moved, by finished_goods id.
+  finished: Map<string, string>;
+}
+
+// Where the raw lot and each finished lot of one lot trace were last moved, from
+// v_lot_locations. Only the Trace page calls it; Ask's lot answer reads
+// getLotTrace alone, so a refused location read never changes Ask's answer.
+export async function getLotLocations(client: TypedClient, trace: LotTrace): Promise<LotLocations> {
+  const finishedIds = trace.finishedStock.map((stock) => stock.id);
+  const [loadedRead, placedRead] = await Promise.all([
+    client.from("locations").select("id").limit(1),
+    client
+      .from("v_lot_locations")
+      .select("kind, stock_id, location")
+      .in("stock_id", [trace.lot.id, ...finishedIds]),
+  ]);
+  if (loadedRead.error) throw new Error(`getLotLocations failed: ${loadedRead.error.message}`);
+  if (placedRead.error) throw new Error(`getLotLocations failed: ${placedRead.error.message}`);
+  const listed = new Set(finishedIds);
+  let lot: string | null = null;
+  const finished = new Map<string, string>();
+  for (const row of placedRead.data) {
+    const stockId = required(row.stock_id, "getLotLocations");
+    const location = required(row.location, "getLotLocations");
+    if (row.kind === "raw" && stockId === trace.lot.id) lot = location;
+    else if (row.kind === "finished" && listed.has(stockId)) finished.set(stockId, location);
+  }
+  return { loaded: loadedRead.data.length > 0, lot, finished };
 }

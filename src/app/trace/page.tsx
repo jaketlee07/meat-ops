@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { parseLotFinder, parseSaleNumber } from "../../lib/sale-input";
 import { isOperator } from "../../lib/rpc";
-import { findLots, getLotTrace, getSaleTrace } from "../../lib/trace";
+import { findLots, getLotLocations, getLotTrace, getSaleTrace } from "../../lib/trace";
 import { createSessionClient } from "../_server/session";
 import { NotAllowed } from "../not-allowed";
 import { PageShell } from "../page-header";
@@ -47,7 +47,10 @@ export default async function TracePage({
     }
   } else if (lot !== undefined) {
     const number = lot.trim();
-    result = <LotTraceView number={number} trace={await getLotTrace(supabase, number)} />;
+    const trace = await getLotTrace(supabase, number);
+    // Only a lot trace reads locations; a refused read fails the page into its error view.
+    const locations = trace ? await getLotLocations(supabase, trace) : null;
+    result = <LotTraceView number={number} trace={trace} locations={locations} />;
   } else if (raw !== undefined || received !== undefined) {
     const parsed = parseLotFinder({ rawCode: raw ?? "", received: received ?? "" });
     if (!parsed.ok) {

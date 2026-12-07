@@ -1,7 +1,7 @@
 # Plan: trace-lot-location
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and the Areas table in `docs/architecture/overview.md`, and the lot-locations spec and plan (`docs/specs/lot-locations/`), which define `locations`, `move_lot`, and `v_lot_locations`. Analogous production work: `getLotTrace` in `src/lib/trace.ts` with `src/app/trace/page.tsx` and `src/app/trace/lot-trace.tsx` (the read Trace awaits and the part that renders it, with `src/app/trace/error.tsx` as its error view), and the finished stock list's container variant in `src/app/globals.css` (a list that is cards in a narrow container and a table in a wide one). Their tests: `test/sales-data.test.ts` and `test/corrections-data.test.ts` (the lot trace read), `test/e2e/trace.spec.ts` and `test/e2e/look-floor-pages.spec.ts` (the lot trace and its layout), and the refused-read pattern in `test/e2e/ask-page.ts` and `test/e2e/home-page.ts` (revoke a grant, check the error view, restore it). Named uncertainty: the container width at which the five-column list becomes a table, and the helpers the lot-locations build adds to `test/db.ts` for loading a location and moving a lot, are `implementation-discovered`.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -118,7 +118,7 @@ Owned by: T2
 ### T1: The lot trace read gives the ids, and the location read gives each lot's latest location or throws
 
 **Depends on:** none
-**Touches:** `src/lib/trace.ts`, `test/db.ts`, `test/trace-locations.test.ts`
+**Touches:** `src/lib/trace.ts`, `test/global-setup.ts`, `test/trace-locations.test.ts`
 
 **Tests:** (TDD in Vitest against the local stack, seeded through the operations; the AC-0014 case is the goal-based regression check Testing Strategy names, not TDD)
 - A new file, `test/trace-locations.test.ts`, seeded as Constraints says.
@@ -167,8 +167,8 @@ Owned by: T2
 
 **Tests:** (goal-based checks for AC-0015, AC-0016, and AC-0017)
 - AC-0015: the full run for the build folder's stack, after the folder check.
-- AC-0016: `git diff --name-status main...HEAD -- supabase/migrations/` and `git status --short supabase/migrations/` print nothing.
-- AC-0017: `git diff main...HEAD -- test/` and `git status --short test/`, each change to an existing test file shown to add a test and change no existing expectation.
+- AC-0016: `git diff --name-status origin/main...HEAD -- supabase/migrations/` and `git status --short supabase/migrations/` print nothing.
+- AC-0017: `git diff origin/main...HEAD -- test/` and `git status --short test/`, each change to an existing test file shown to add a test and change no existing expectation.
 
 **Done when:** the verification ledger records each result with its date.
 
@@ -181,8 +181,7 @@ Owned by: T2
 
 ## Risks
 
-- An amendment to lot-locations that changes `v_lot_locations`, `move_lot`, or its test reset before it merges changes this plan's seeds and reads. The spec's Assumptions name it.
-- At 1024 px with the text at 20 px, loading the first location turns the finished stock list from a table into cards. It stays whole and readable, and AC-0008 checks it.
+- At 1024 px with the text at 20 px, loading the first location turns the finished stock list from a table into cards. It stays whole and readable: the browser suite checks its cards, figures, and Location values there.
 
 ## Changelog
 

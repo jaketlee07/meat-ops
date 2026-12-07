@@ -9,7 +9,9 @@
 // parent that gives it the columns, and the parent says how many it spans and how each
 // value reads. "card" and "card-cols" are the bottom half of a result card whose heading sits right
 // above them (the heading draws the card's top edge); "card-cols" sets its pairs in three columns
-// where a trace's lot section has room (`lot-wide`). The sale trace's "card" and "plain" lay each pair out as a column,
+// where a trace's lot section has room (`lot-wide`), laid out for six pairs in two rows filled column by column; with a
+// seventh (a lot's Location), its seven-pair form keeps the six where they sit and puts the seventh on a third row,
+// under the first. The sale trace's "card" and "plain" lay each pair out as a column,
 // label directly above value, the pairs in a row where the sale trace has room (`sale-cols`) and two to a row where
 // it does not; "plain" draws no card edge, for the facts inside a batch card or a raw lot block. "quiet" is "list"
 // with its values at weight 400, for the facts in the stock cards, where the tiles carry the figures; "list" keeps its
@@ -58,6 +60,12 @@ const LIST_CLASS: Record<Look, string> = {
   plain: `${COLUMN_GRID} text-note`,
 };
 
+// "card-cols" with seven pairs. Filled column by column, a seventh pair would open a fourth column, so these
+// fill row by row: the odd pairs (the first row of the six-pair form) come first, then the even pairs, then the
+// seventh, which leaves each of the six where the six-pair form puts it. Narrower, the pairs stack in page order in
+// one column that never grows past the card (`grid-cols-1`), so a long location name wraps inside its value.
+const CARD_COLS_SEVEN = `grid grid-cols-1 ${CARD_BOTTOM} lot-wide:grid-cols-3 lot-wide:gap-x-6 lot-wide:[&>div:nth-child(even)]:order-1 lot-wide:[&>div:nth-child(7)]:order-2`;
+
 const ROW_CLASS: Record<Look, string> = {
   list: STACKING_ROW,
   quiet: RULED_ROW,
@@ -100,7 +108,7 @@ export function Facts({
   look?: Look;
 }) {
   return (
-    <dl className={LIST_CLASS[look]}>
+    <dl className={look === "card-cols" && rows.length === 7 ? CARD_COLS_SEVEN : LIST_CLASS[look]}>
       {rows.map(([label, value]) => (
         <div key={label} className={ROW_CLASS[look]}>
           <dt className={LABEL_CLASS[look]}>{label}</dt>
