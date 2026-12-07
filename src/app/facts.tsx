@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 // A list of label and value pairs in tabular figures; the value is right-aligned in "list", "quiet", "cells" (outside a
 // table), and "card-cols", and left-aligned in "tiles", "card", and "plain". A "list" value that drops under its label
 // (`result-stack`, below) is left-aligned there, under the label.
@@ -104,7 +106,7 @@ export function Facts({
   rows,
   look = "list",
 }: {
-  rows: ReadonlyArray<readonly [label: string, value: string]>;
+  rows: ReadonlyArray<readonly [label: string, value: ReactNode]>;
   look?: Look;
 }) {
   return (
