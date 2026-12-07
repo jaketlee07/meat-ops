@@ -356,7 +356,7 @@ test.describe("stock on hand", () => {
 });
 
 test.describe("layout", () => {
-  test("AC-0030: the four sections run in order in the source and on screen at each width and text size", async ({
+  test("AC-0014, AC-0030: the five sections run in order in the source and on screen at each width and text size", async ({
     page,
   }) => {
     await buildFiveAlertFixture({ today: appDate(), watch: false });

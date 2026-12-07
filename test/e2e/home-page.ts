@@ -22,7 +22,7 @@ import { appDate } from "./app-time";
 // through the operations (never a write to a table test/db.ts protects), and the layout checks.
 // Every name and figure is made up. The pg pool stays open: every spec in this worker shares it.
 
-export const SECTIONS = ["Sales and stock value", "Open alerts", "Today's entries", "Stock on hand"] as const;
+export const SECTIONS = ["Sales and stock value", "Open alerts", "Today's entries", "Stock on hand", "Stock by lot"] as const;
 export const TILES = ["Today's sales", "Raw stock at cost", "Finished stock at cost", "All stock at cost"] as const;
 
 export async function openToday(page: Page): Promise<void> {
@@ -284,7 +284,7 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   expect(widths.body, "the body's scroll width").toBeLessThanOrEqual(widths.view);
 }
 
-// The four sections in source order, by heading.
+// The five sections in source order, by heading.
 export async function sectionOrderInSource(page: Page): Promise<string[]> {
   return (await page.locator("main section > h2").allTextContents()).map((text) => text.trim());
 }

@@ -80,9 +80,10 @@ export function StockByLot({ lines }: { lines: StockLot[] }) {
 function StockGroup({ lines }: { lines: StockLot[] }) {
   const first = lines[0]!;
   const kind = first.kind;
+  const headingId = `stock-by-lot-${first.productId}`;
   return (
     <div>
-      <h3 className="mb-2 break-words text-base font-semibold">
+      <h3 id={headingId} className="mb-2 break-words text-base font-semibold">
         {`${first.code} ${first.description}`}
       </h3>
       {/* Where the section is a table the header line names the columns; each line's own labels stay in the page. */}
@@ -97,7 +98,11 @@ function StockGroup({ lines }: { lines: StockLot[] }) {
           </span>
         ))}
       </div>
-      <ul className="flex flex-col gap-3 stock-table:gap-0">
+      {/* Cards tile in columns of at least 18rem, so a label stays near its value on a wide screen. */}
+      <ul
+        aria-labelledby={headingId}
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3 stock-table:flex stock-table:flex-col stock-table:gap-0"
+      >
         {lines.map((line, index) => (
           <li
             key={line.stockId}
