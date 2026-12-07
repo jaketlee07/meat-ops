@@ -1,5 +1,6 @@
 import { formatCostPerLb, formatDate, formatMoney, formatShrink, formatWeight } from "../../lib/format";
 import { showAverage, showOnHand } from "../stock-view";
+import { crewLaborText, crewText } from "./crew-text";
 import type { SaveState } from "./save-batch";
 
 // What the "Batch saved" panel shows, as text. Every number is the one the
@@ -50,6 +51,8 @@ export function resultView(state: Extract<SaveState, { status: "saved" }>): Resu
     },
     { label: "Product shrink", value: batch.finishedLbsGiven ? `${shrink} (${SHRINK_NOT_USED})` : shrink },
     { label: "Raw cost", value: formatMoney(batch.rawCostTotal) },
+    { label: "Crew", value: crewText(batch.crewSize, batch.crewHours) },
+    { label: "Crew labor", value: crewLaborText(batch) },
     { label: "Cost per finished lb", value: formatCostPerLb(batch.costPerFinishedLb) },
   ];
   if (!totals) return { heading: "Batch saved", lines, sections: null, notice: TOTALS_UNAVAILABLE };

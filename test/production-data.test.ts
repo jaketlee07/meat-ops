@@ -13,6 +13,7 @@ import {
   assertLedgerInvariants,
   callAsOperator,
   closePool,
+  crewCall,
   idOf,
   PROD_502_ID,
   produceCall,
@@ -20,6 +21,7 @@ import {
   RAW_TOM_ID,
   receiveCall,
   resetTestData,
+  setLaborRateCall,
   VENDOR_ID,
 } from "./db.js";
 import { signInOperator } from "./users.js";
@@ -133,4 +135,21 @@ it("AC-0030: a real shortfall refusal gives the shortfall text", async () => {
   expect(batchSaveFailureMessage(error, "write")).toBe(
     "The batch wasn't saved. Only 5,000 lbs of raw on hand was received on or before Oct 3, 2026, and this batch needs 6,000 lbs.",
   );
+});
+
+it("labor-cost-per-batch: listRecentBatches returns the crew columns for a crew batch and nulls for a batch with no crew", async () => {
+  await receive(5000, 1.68, "2026-05-01");
+  expect((await callAsOperator(setLaborRateCall(20))).ok).toBe(true);
+  expect((await callAsOperator(crewCall(PROD_502_ID, 2000, 4, 7.7))).ok).toBe(true);
+  expect((await callAsOperator(crewCall(PROD_502_ID, 1000))).ok).toBe(true);
+  const { batches } = await listRecentBatches(operator, PROD_502_ID);
+  expect(batches.map(({ crewSize, crewHours, laborRatePerHour, laborPerFinishedLb }) => ({
+    crewSize,
+    crewHours,
+    laborRatePerHour,
+    laborPerFinishedLb,
+  }))).toEqual([
+    { crewSize: null, crewHours: null, laborRatePerHour: null, laborPerFinishedLb: null },
+    { crewSize: 4, crewHours: 7.7, laborRatePerHour: 20, laborPerFinishedLb: 0.4 },
+  ]);
 });

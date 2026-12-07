@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { changeFailureMessage, logMessage } from "../../lib/failures";
-import { setListPrice, setTargetMargin } from "../../lib/rpc";
+import { changeFailureMessage, laborRateFailureMessage, logMessage } from "../../lib/failures";
+import { setLaborRate, setListPrice, setTargetMargin } from "../../lib/rpc";
 import type { TypedClient } from "../../lib/supabase";
 import { checkCaller } from "../_server/caller";
 import { readChangeFields } from "./form-fields";
 import { decideChange, type CallerOutcome, type ChangeKind, type ChangeState } from "./save-change";
+import { decideLaborRate, type LaborRateState } from "./save-labor-rate";
 
 async function caller(): Promise<CallerOutcome<TypedClient>> {
   const outcome = await checkCaller();
@@ -50,4 +51,22 @@ export async function removeTargetMargin(formData: FormData): Promise<ChangeStat
 
 export async function saveListPrice(formData: FormData): Promise<ChangeState> {
   return change("list-price", formData);
+}
+
+// The Labor rate section's save. The caller is checkCaller's own answer, and the
+// session client it returns is the one the write uses; decideLaborRate settles
+// the caller before it reads the rate text. Nothing here may reject.
+export async function saveLaborRate(formData: FormData): Promise<LaborRateState> {
+  const entry = formData.get("rate");
+  const text = typeof entry === "string" ? entry : "";
+  let state: LaborRateState;
+  try {
+    state = await decideLaborRate(text, { caller, write: (client, rate) => setLaborRate(client, rate) });
+  } catch (error) {
+    console.error(`saveLaborRate failed unexpectedly: ${logMessage(error)}`);
+    return { status: "refused", message: laborRateFailureMessage(error, "before-write") };
+  }
+  // Only after a write that returned, so a refused rate never re-renders the page.
+  if (state.status === "saved") revalidatePath("/pricing");
+  return state;
 }

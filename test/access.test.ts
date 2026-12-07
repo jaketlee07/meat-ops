@@ -342,6 +342,9 @@ beforeAll(async () => {
   });
   expect(setPrice.error, "operator set_list_price").toBeNull();
   exercised.add("set_list_price");
+  const setRate = await loose(operatorTyped).rpc("set_labor_rate", { p_rate: 20 });
+  expect(setRate.error, "operator set_labor_rate").toBeNull();
+  exercised.add("set_labor_rate");
   // Alerts: a list price below the 20% target opens a margin alert, so the
   // alerts table has a row; the price then goes back to 5.
   const lowPrice = await loose(operatorTyped).rpc("set_list_price", {
@@ -501,6 +504,7 @@ beforeAll(async () => {
     check_operator: {},
     set_target_margin: { p_product_id: PROD_502_ID, p_target_percent: 25 },
     set_list_price: { p_product_id: PROD_502_ID, p_price_per_lb: 6 },
+    set_labor_rate: { p_rate: 18.5 },
     price_what_if: { p_raw_product_id: RAW_TOM_ID, p_raw_cost_per_lb: 2.5 },
     refresh_alerts: { p_today: "2026-05-20" },
     apply_alert_price: { p_alert_id: toReprice, p_price_per_lb: 5 },

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { changeFailureMessage } from "../src/lib/failures.js";
 import { formatMargin } from "../src/lib/format.js";
 import { priceAdvice, priceButtonName } from "../src/lib/price-advice.js";
-import { parseTargetMargin } from "../src/lib/price-input.js";
+import { parseLaborRate, parseTargetMargin } from "../src/lib/price-input.js";
 import { RpcError } from "../src/lib/rpc.js";
 
 describe("margin format", () => {
@@ -226,5 +226,22 @@ describe("change messages (AC-0110, AC-0113, AC-0114, AC-0117, AC-0118)", () => 
   });
   it("AC-0110: the signed-out text", () => {
     expect(CHANGE_SIGNED_OUT).toBe("You're signed out. Sign in again to save this change.");
+  });
+});
+
+describe("AC-0027: the labor rate rule", () => {
+  it.each([
+    ["blank", "", "Enter the labor rate per hour, like 18.50."],
+    ["abc", "abc", "Enter the labor rate per hour, like 18.50."],
+    ["18.505", "18.505", "Use at most 2 decimal places for a rate."],
+    ["0", "0", "Labor rate must be above 0."],
+    ["1000", "1000", "Labor rate must be below 1,000."],
+  ])("refuses %s", (_name, text, error) => {
+    expect(parseLaborRate(text)).toEqual({ ok: false, error });
+  });
+
+  it("takes 0.01 and 999.99", () => {
+    expect(parseLaborRate("0.01")).toEqual({ ok: true, value: 0.01 });
+    expect(parseLaborRate("999.99")).toEqual({ ok: true, value: 999.99 });
   });
 });

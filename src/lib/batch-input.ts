@@ -1,4 +1,5 @@
-// Form rules for the production screen (AC-0010, AC-0011, AC-0069). Pure: the
+// Form rules for the production screen (AC-0010, AC-0011, AC-0069, and
+// labor-cost-per-batch AC-0017). Pure: the
 // browser runs them for instant messages and the save action runs them again,
 // so they read no database, no environment, and no clock. The caller passes
 // the active finished product codes and today's date (YYYY-MM-DD).
@@ -10,6 +11,8 @@ export interface BatchFields {
   finishedLbs: string;
   productionDate: string;
   notes: string;
+  crewSize: string;
+  crewHours: string;
   today: string;
 }
 
@@ -21,6 +24,7 @@ export interface BatchInput {
   finishedLbs?: number;
   productionDate: string;
   notes?: string;
+  crew?: { size: number; hours: number };
 }
 
 export type BatchParse =
@@ -29,6 +33,8 @@ export type BatchParse =
 
 const MAX_NOTES_LENGTH = 500;
 const DATE_TEXT = /^(\d{4})-(\d{2})-(\d{2})$/;
+// Digits only, so "4.0" takes the whole-number message too.
+const WHOLE_NUMBER_TEXT = /^\d+$/;
 
 // A real calendar date written YYYY-MM-DD: 2026-02-30 is refused.
 export function isCalendarDate(text: string): boolean {
@@ -87,10 +93,40 @@ export function parseBatchForm(fields: BatchFields, finishedCodes: ReadonlySet<s
     errors.notes = "Keep notes to 500 characters or fewer.";
   }
 
+  // The crew is both fields or neither. A half-filled pair puts its message on
+  // the blank field, and only a full pair runs each field's own rules.
+  const sizeGiven = fields.crewSize.trim() !== "";
+  const hoursGiven = fields.crewHours.trim() !== "";
+  const crewSize = Number(fields.crewSize);
+  const crewHours = Number(fields.crewHours);
+  if (sizeGiven && !hoursGiven) {
+    errors.crewHours = "Enter the crew hours, or clear the crew size.";
+  } else if (hoursGiven && !sizeGiven) {
+    errors.crewSize = "Enter the crew size, or clear the crew hours.";
+  } else if (sizeGiven && hoursGiven) {
+    if (!WHOLE_NUMBER_TEXT.test(fields.crewSize)) {
+      errors.crewSize = "Enter the crew size as a whole number, like 4.";
+    } else if (crewSize === 0) {
+      errors.crewSize = "Crew size must be above 0.";
+    } else if (crewSize >= 1000) {
+      errors.crewSize = "Crew size must be below 1,000.";
+    }
+    if (!NUMBER_TEXT.test(fields.crewHours)) {
+      errors.crewHours = "Enter the crew hours, like 7.5.";
+    } else if (decimalPlaces(fields.crewHours) > 2) {
+      errors.crewHours = "Use at most 2 decimal places for hours.";
+    } else if (crewHours === 0) {
+      errors.crewHours = "Crew hours must be above 0.";
+    } else if (crewHours >= 1000) {
+      errors.crewHours = "Crew hours must be below 1,000.";
+    }
+  }
+
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   const value: BatchInput = { productCode, rawLbs, productionDate: fields.productionDate };
   if (finishedGiven) value.finishedLbs = finishedLbs;
   if (fields.notes.trim() !== "") value.notes = fields.notes;
+  if (sizeGiven && hoursGiven) value.crew = { size: crewSize, hours: crewHours };
   return { ok: true, value };
 }

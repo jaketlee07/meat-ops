@@ -7,6 +7,8 @@ const validFields = {
   finishedLbs: "",
   productionDate: "2026-10-06",
   notes: "",
+  crewSize: "",
+  crewHours: "",
   today: "2026-10-08",
 };
 
@@ -37,6 +39,7 @@ it("AC-0034: a read before the write fails, so nothing is written", async () => 
 
 import { RpcError, type ProductionBatch } from "../src/lib/rpc.js";
 import { resultView } from "../src/app/production/result-view.js";
+import { parseBatchForm } from "../src/lib/batch-input.js";
 import type { AfterWrite, ReadyToWrite, SaveState } from "../src/app/production/save-batch.js";
 
 const TRY_AGAIN = "The batch wasn't saved. Try again in a moment.";
@@ -76,6 +79,10 @@ const batch = (finishedLbsOut: number): ProductionBatch => ({
   reversed_at: null,
   reversal_reason: null,
   stock_seq: 1,
+  crew_size: null,
+  crew_hours: null,
+  labor_rate_per_hour: null,
+  labor_per_finished_lb: null,
 });
 
 const after: AfterWrite = {
@@ -235,4 +242,30 @@ it("AC-0072: the not-used note shows only when finished lbs was filled", async (
     value: "23% (not used, finished lbs measured)",
   });
   expect(view.lines).toContainEqual({ label: "Finished lbs out", value: "1,500 lbs (measured)" });
+});
+
+// ---- Crew (docs/specs/labor-cost-per-batch) ----
+
+it("labor-cost-per-batch: the crew typed in the fields reaches the write through parseBatchForm, and the returned crew columns reach the saved batch and its panel lines", async () => {
+  const { deps } = spyDeps(async () => ({ status: "operator", client: null }));
+  // As saveBatch's own readBefore does, the fields go through parseBatchForm, so the crew the write gets is the typed one.
+  deps.readBefore = async (_client, fields) => {
+    const parsed = parseBatchForm(fields, new Set(["502"]));
+    if (!parsed.ok) throw new Error(`the fixture's fields were refused: ${JSON.stringify(parsed.errors)}`);
+    return { ...ready(), input: parsed.value };
+  };
+  const written: ReadyToWrite[] = [];
+  deps.write = async (_client, before) => {
+    written.push(before);
+    return { ...batch(1540), crew_size: 4, crew_hours: 7.7, labor_rate_per_hour: 20, labor_per_finished_lb: 0.4 };
+  };
+  const state = saved(await decideSave({ ...validFields, crewSize: "4", crewHours: "7.7" }, deps));
+  expect(written.map((before) => before.input.crew)).toEqual([{ size: 4, hours: 7.7 }]);
+  expect(state.batch).toMatchObject({ crewSize: 4, crewHours: 7.7, laborRatePerHour: 20, laborPerFinishedLb: 0.4 });
+  expect(resultView(state).lines.slice(6, 10)).toEqual([
+    { label: "Raw cost", value: "$3,360.00" },
+    { label: "Crew", value: "4 people for 7.7 hours" },
+    { label: "Crew labor", value: "$0.4000/lb at $20.00/hr" },
+    { label: "Cost per finished lb", value: "$2.6318/lb" },
+  ]);
 });

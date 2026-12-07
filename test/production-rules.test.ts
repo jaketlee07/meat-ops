@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseBatchForm } from "../src/lib/batch-input.js";
+import { crewLaborText, crewText } from "../src/app/production/crew-text.js";
 import { batchSaveFailureMessage } from "../src/lib/failures.js";
 import { formatMoney, formatShrink } from "../src/lib/format.js";
 import { RpcError } from "../src/lib/rpc.js";
@@ -10,6 +11,8 @@ const fields = {
   finishedLbs: "",
   productionDate: "2026-10-06",
   notes: "",
+  crewSize: "",
+  crewHours: "",
   today: "2026-10-08",
 };
 
@@ -207,5 +210,70 @@ describe("batch save messages: the rest", () => {
     expect(batchSaveFailureMessage(error, "write")).toBe(
       "The batch wasn't saved. Only 0.5 lbs of raw on hand was received on or before Oct 3, 2026, and this batch needs 1,234.5 lbs.",
     );
+  });
+});
+
+// ---- Crew (docs/specs/labor-cost-per-batch) ----
+
+describe("AC-0017: each refused crew", () => {
+  it.each([
+    ["a crew size with blank hours", "4", "", "crewHours", "Enter the crew hours, or clear the crew size."],
+    ["crew hours with a blank size", "", "7.5", "crewSize", "Enter the crew size, or clear the crew hours."],
+    ["crew size 2.5", "2.5", "7.5", "crewSize", "Enter the crew size as a whole number, like 4."],
+    ["crew size four", "four", "7.5", "crewSize", "Enter the crew size as a whole number, like 4."],
+    ["crew size -4", "-4", "7.5", "crewSize", "Enter the crew size as a whole number, like 4."],
+    ["crew size 0", "0", "7.5", "crewSize", "Crew size must be above 0."],
+    ["crew size 1000", "1000", "7.5", "crewSize", "Crew size must be below 1,000."],
+    ["crew hours seven", "4", "seven", "crewHours", "Enter the crew hours, like 7.5."],
+    ["crew hours -1", "4", "-1", "crewHours", "Enter the crew hours, like 7.5."],
+    ["crew hours 7.555", "4", "7.555", "crewHours", "Use at most 2 decimal places for hours."],
+    ["crew hours 0", "4", "0", "crewHours", "Crew hours must be above 0."],
+    ["crew hours 1000", "4", "1000", "crewHours", "Crew hours must be below 1,000."],
+  ])("%s", (_name, crewSize, crewHours, field, message) => {
+    // The message sits on the named field alone: the other crew field has none.
+    expect(refusal({ crewSize, crewHours })).toEqual({ [field]: message });
+  });
+
+  it("saves no crew when both crew fields are blank", () => {
+    const result = parseBatchForm(fields, codes);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value.crew).toBeUndefined();
+  });
+
+  it("saves a crew of 999 for 999.99 hours", () => {
+    const result = parseBatchForm({ ...fields, crewSize: "999", crewHours: "999.99" }, codes);
+    expect(result).toMatchObject({ ok: true, value: { crew: { size: 999, hours: 999.99 } } });
+  });
+});
+
+// Shaped like a batch's stored crew columns, as listRecentBatches returns them.
+const crewColumns = (crewSize: number | null, crewHours: number | null, rate: number | null, labor: number | null) => ({
+  crewSize,
+  crewHours,
+  laborRatePerHour: rate,
+  laborPerFinishedLb: labor,
+});
+
+describe("AC-0020: the Crew text", () => {
+  it("reads people and hours, and Not entered for no crew", () => {
+    expect(crewText(4, 7.7)).toBe("4 people for 7.7 hours");
+    expect(crewText(1, 1)).toBe("1 person for 1 hour");
+    expect(crewText(null, null)).toBe("Not entered");
+  });
+
+  it("reads the long crew whole", () => {
+    expect(crewText(999, 999.99)).toBe("999 people for 999.99 hours");
+  });
+});
+
+describe("AC-0021: the Crew labor text", () => {
+  it("reads the crew labor and the rate kept for a batch costed with crew labor", () => {
+    expect(crewLaborText(crewColumns(4, 7.7, 20, 0.4))).toBe("$0.4000/lb at $20.00/hr");
+    expect(crewLaborText(crewColumns(999, 999.99, 999.99, 648688.3247))).toBe("$648,688.3247/lb at $999.99/hr");
+  });
+
+  it("reads the per-lb fees for a crew saved with no rate, and for no crew", () => {
+    expect(crewLaborText(crewColumns(4, 7.7, null, null))).toBe("Per-lb fees used, no labor rate when saved");
+    expect(crewLaborText(crewColumns(null, null, null, null))).toBe("Per-lb fees used, no crew entered");
   });
 });

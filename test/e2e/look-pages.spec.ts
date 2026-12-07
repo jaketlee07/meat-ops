@@ -217,7 +217,8 @@ test.describe("the tiles", () => {
 
     const controls = await checkPageState(page);
     await checkDesktopWalk(page);
-    expect(controls.filter((label) => label.startsWith("button ")).length).toBe(1 + 4 + 1);
+    // The Labor rate section's Save rate is the last of the 1 + 4 + 2 (labor-cost-per-batch, approved 2026-12-06).
+    expect(controls.filter((label) => label.startsWith("button ")).length).toBe(1 + 4 + 2);
     expect(controls.slice(0, NAV_CONTROLS.length)).toEqual(NAV_CONTROLS);
   });
 

@@ -170,6 +170,13 @@ export async function listWhatIfRawProducts(client: TypedClient): Promise<WhatIf
   return data;
 }
 
+// The labor rate per hour, or null when none is set.
+export async function getLaborRate(client: TypedClient): Promise<number | null> {
+  const { data, error } = await client.from("labor_rate").select("rate_per_hour").maybeSingle();
+  if (error) throw new Error(`getLaborRate failed: ${error.message}`);
+  return data?.rate_per_hour ?? null;
+}
+
 export async function runWhatIf(
   client: TypedClient,
   rawProductId: string,

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import type { BatchInput } from "../../lib/batch-input";
 import { formatDate, formatShrink, formatWeight } from "../../lib/format";
 import { Facts } from "../facts";
+import { crewText } from "./crew-text";
 
 export interface CheckedProduct {
   code: string;
@@ -79,6 +80,7 @@ export function CheckStep({ input, product, saving, onClose, onConfirm }: Props)
               ["Raw lbs", formatWeight(input.rawLbs)],
               ["Production date", formatDate(input.productionDate)],
               ["Finished lbs", finished],
+              ["Crew", crewText(input.crew?.size ?? null, input.crew?.hours ?? null)],
             ]}
           />
         </div>

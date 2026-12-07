@@ -138,6 +138,20 @@ export function changeFailureMessage(error: unknown, stage: FailureStage): strin
   return `${NOT_SAVED_CHANGE} ${refusalReason(error, code)}`;
 }
 
+// The labor rate save (labor-cost-per-batch AC-0028, AC-0035, AC-0039).
+export const NOT_SAVED_LABOR_RATE = "The labor rate wasn't saved.";
+// AC-0039: the write call got no answer from the database, so the rate may have been saved.
+export const LABOR_RATE_UNKNOWN = "The labor rate may not have been saved. Reload this page to see the rate.";
+// AC-0035: the session ended after the page loaded.
+export const LABOR_RATE_SIGNED_OUT = "You're signed out. Sign in again to save the labor rate.";
+
+export function laborRateFailureMessage(error: unknown, stage: FailureStage): string {
+  if (stage === "before-write") return `${NOT_SAVED_LABOR_RATE} ${TRY_AGAIN}`;
+  const code = codeOf(error);
+  if (code === "") return LABOR_RATE_UNKNOWN;
+  return `${NOT_SAVED_LABOR_RATE} ${refusalReason(error, code)}`;
+}
+
 // Alert dismissals (alerts AC-0117 to AC-0122, AC-0129). A reprice from an alert
 // reuses the change texts above, except that the session text names the alert's reprice.
 export const NOT_DISMISSED = "The alert wasn't dismissed.";
@@ -324,7 +338,7 @@ export function reversalFailureMessage(error: unknown, stage: FailureStage): str
   return refusalMessage(NOT_REVERSED, error, code);
 }
 
-// Every server action whose failures are logged: the receiving actions, the correction and reversal actions, saveBatch, the sale actions, the three pricing change actions, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
+// Every server action whose failures are logged: the receiving actions, the correction and reversal actions, saveBatch, the sale actions, the three pricing change actions, saveLaborRate, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
 export type LoggedAction =
   | "saveReceipt"
   | "voidReceipt"
@@ -336,6 +350,7 @@ export type LoggedAction =
   | "saveTargetMargin"
   | "removeTargetMargin"
   | "saveListPrice"
+  | "saveLaborRate"
   | "applyAlertPrice"
   | "dismissAlert"
   | "writeDigest"

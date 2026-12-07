@@ -1,10 +1,18 @@
 import { redirect } from "next/navigation";
-import { getPricingDetail, listPricing, listWhatIfRawProducts, runWhatIf, type WhatIfRow } from "../../lib/pricing";
+import {
+  getLaborRate,
+  getPricingDetail,
+  listPricing,
+  listWhatIfRawProducts,
+  runWhatIf,
+  type WhatIfRow,
+} from "../../lib/pricing";
 import { parseWhatIf } from "../../lib/price-input";
 import { isOperator } from "../../lib/rpc";
 import { createSessionClient } from "../_server/session";
 import { NotAllowed } from "../not-allowed";
 import { PageShell } from "../page-header";
+import { LaborRateForm } from "./labor-rate-form";
 import { PricingDetail } from "./pricing-detail";
 import { PricingList, ProductTiles } from "./pricing-list";
 import { WhatIfForm } from "./what-if-form";
@@ -69,7 +77,11 @@ export default async function PricingPage({
     );
   }
 
-  const [rows, rawProducts] = await Promise.all([listPricing(supabase), listWhatIfRawProducts(supabase)]);
+  const [rows, rawProducts, laborRate] = await Promise.all([
+    listPricing(supabase),
+    listWhatIfRawProducts(supabase),
+    getLaborRate(supabase),
+  ]);
 
   if (rows.length === 0) {
     return (
@@ -113,6 +125,15 @@ export default async function PricingPage({
         />
         {/* The container is on every render, empty until a what-if is asked, so new results are announced. */}
         <div role="status">{results}</div>
+      </section>
+      <section
+        aria-labelledby="labor-rate-heading"
+        className="mt-6 rounded-card border border-card-border bg-surface p-3.5 desk:p-4"
+      >
+        <h2 id="labor-rate-heading" className="mb-3 text-lg font-bold">
+          Labor rate
+        </h2>
+        <LaborRateForm rate={laborRate} />
       </section>
     </PageShell>
   );

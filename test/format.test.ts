@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatCostPerLb, formatDate, formatPricePerLb, formatWeight } from "../src/lib/format.js";
+import {
+  formatCostPerLb,
+  formatCrewSize,
+  formatDate,
+  formatHours,
+  formatPricePerLb,
+  formatRatePerHour,
+  formatWeight,
+} from "../src/lib/format.js";
 
 const originalTz = process.env.TZ;
 afterEach(() => {
@@ -30,5 +38,19 @@ describe("AC-0024: display formats", () => {
       process.env.TZ = tz;
       expect(formatDate("2026-10-07")).toBe("Oct 7, 2026");
     }
+  });
+});
+
+describe("labor-cost-per-batch: crew size, crew hours, and labor rate formats", () => {
+  it("formats a crew size as people, with one person singular", () => {
+    expect([1, 4, 999].map((size) => formatCrewSize(size))).toEqual(["1 person", "4 people", "999 people"]);
+  });
+
+  it("formats hours with 0 to 2 decimals", () => {
+    expect([1, 7.7, 999.99].map((h) => formatHours(h))).toEqual(["1", "7.7", "999.99"]);
+  });
+
+  it("formats a rate as dollars and cents per hour", () => {
+    expect([20, 999.99].map((r) => formatRatePerHour(r))).toEqual(["$20.00/hr", "$999.99/hr"]);
   });
 });

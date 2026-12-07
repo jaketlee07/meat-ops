@@ -1,7 +1,7 @@
 # Plan: labor-cost-per-batch
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and the Areas table in `docs/architecture/overview.md`, and the cost build-up in `docs/costing.md`. Analogous production work: `set_target_margin` in `supabase/migrations/20261009070619_menu_pricing.sql` (a caller-checked setter with revoke and grant), the alert tables in `supabase/migrations/20261016204845_alerts.sql` (a table written only through functions, with row level security and one `operators_select` policy), `produce_batch` and `correct_receipt` in `supabase/migrations/20261018053447_receipt_corrections.sql` (the batch cost and its fee recovery), `src/app/pricing/save-change.ts` with `src/app/pricing/actions.ts` (a Pricing save step behind a caller check), and `src/app/production/result-view.ts` with `src/app/production/recent-batches.tsx` (the saved-batch lines and the batch list). Their tests: `test/costing.test.ts`, `test/receipt-corrections.test.ts`, `test/access.test.ts`, `test/production-rules.test.ts`, `test/pricing-rules.test.ts`, `test/save-change.test.ts`, `test/e2e/production.spec.ts`, `test/e2e/pricing.spec.ts`, and `test/e2e/look-floor-pages.spec.ts`. Named uncertainty: none.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -85,7 +85,7 @@ Owned by: T1, T2
 - `BatchFields` in `src/lib/batch-input.ts` gains `crewSize` and `crewHours` (text), and `BatchInput` gains an optional crew of size and hours (numbers).
 - A labor-rate parse in `src/lib/price-input.ts`, shaped like `parseListPrice`.
 - `listRecentBatches` in `src/lib/production.ts` also selects the four crew columns, and its batch type carries them as numbers or null.
-- Two formats in `src/lib/format.ts`: hours with 0 to 2 decimals, and a rate as dollars and cents per hour ("$20.00/hr").
+- Three formats in `src/lib/format.ts`: a crew size as people ("1 person", "4 people"), hours with 0 to 2 decimals, and a rate as dollars and cents per hour ("$20.00/hr"). The crew size format came from the implementation review (verification ledger, round 1).
 - Traces to AC-0015 to AC-0030.
 
 Owned by: T2, T3
@@ -121,7 +121,7 @@ Owned by: T2, T5
 
 ### Quality attributes (NFRs)
 
-- Layout and access checks reuse `expectWhole`, `expectNoSidewaysScroll`, `setLook`, `WIDTHS`, and `TEXT_SIZES` from `test/e2e/home-page.ts`, and `checkPageState` from `test/e2e/a11y.ts`.
+- Layout and access checks reuse `expectNoSidewaysScroll`, `setLook`, `WIDTHS`, and `TEXT_SIZES` from `test/e2e/home-page.ts`, and `checkPageState` from `test/e2e/a11y.ts`. AC-0023's values are checked by `expectCrewFits` in `test/e2e/production-crew.spec.ts` (T4).
 - The crew fields reuse the form's existing control parts, which give each control its 44 px height.
 
 Owned by: T4, T5
@@ -174,7 +174,7 @@ Owned by: T4, T5
 - AC-0017: one case per row of the criterion's table in `test/production-rules.test.ts`, each asserting the field's message and that no other crew field has one, plus the two accepted cases.
 - AC-0027: the rate cases in `test/pricing-rules.test.ts`.
 - AC-0020 and AC-0021: the text module's cases, driven by batch rows shaped like the generated type, including a batch with a crew and no rate.
-- `test/format.test.ts`: hours at 1, 7.7, and 999.99, and rates at 20 and 999.99.
+- `test/format.test.ts`: crew sizes at 1, 4, and 999, hours at 1, 7.7, and 999.99, and rates at 20 and 999.99. The crew size cases came with `formatCrewSize` in the implementation review (verification ledger, round 1).
 - `test/production-data.test.ts`: `listRecentBatches` returns the four crew columns for a crew batch and nulls for a batch with no crew.
 
 **Done when:** the named suites pass, and `npm run typecheck` passes.
@@ -190,8 +190,8 @@ Owned by: T4, T5
 - AC-0038: `fields()` in `test/e2e/production-page.ts` gains the two crew fields found by `getByLabel` with the exact label text, and `test/e2e/production-crew.spec.ts` fills them through those locators.
 - AC-0016, AC-0018, AC-0019, AC-0020, AC-0021, AC-0022, AC-0023, and AC-0024: a new `test/e2e/production-crew.spec.ts`, seeded through the operations and dated from the app's today, as `test/e2e/production.spec.ts` seeds, with rates set through `set_labor_rate`.
   - AC-0017: one browser case, "4" with blank hours, showing the message under Crew hours and no batch in Recent batches.
-  - AC-0023: `expectWhole` on each Crew and Crew labor value element and `expectNoSidewaysScroll`, at each width and text size.
-- `test/save-batch.test.ts`: the save step passes the parsed crew to the write and carries the returned crew columns into the saved batch.
+  - AC-0023: `expectCrewFits`, a check in `test/e2e/production-crew.spec.ts` that keeps each Crew and Crew labor value free of overflow, keeps every line of it inside its pair's row and its card, and refuses a word split across lines, with `expectNoSidewaysScroll`, at each width and text size. It replaces `expectWhole`, which also needs each value on one line, which AC-0023 does not ask (verification ledger, T4).
+- `test/save-batch.test.ts`: the crew typed in the fields reaches the write through `parseBatchForm`, and the returned crew columns reach the saved batch and its panel lines.
 - The existing line and row lists in `test/e2e/production.spec.ts` gain Crew and Crew labor in their place (AC-0032's list). The header, names, and figures `batchList` in `test/e2e/look-floor-pages.spec.ts` pins stay as they are (AC-0022). The batch facts `test/e2e/list-search.spec.ts` records gain Crew and Crew labor after Cost per finished lb, and its recorded lines stay as they are (AC-0032's list).
 
 **Done when:** `test/e2e/production-crew.spec.ts`, `test/e2e/production.spec.ts`, `test/e2e/look-floor-pages.spec.ts`, `test/e2e/list-search.spec.ts`, and `test/save-batch.test.ts` pass.
@@ -199,15 +199,16 @@ Owned by: T4, T5
 ### T5: Pricing sets the labor rate
 
 **Depends on:** T3
-**Touches:** `src/app/pricing/*`, `src/lib/failures.ts`, `test/e2e/pricing-page.ts`, `test/e2e/pricing.spec.ts`, `test/e2e/labor-rate.spec.ts`, `test/save-labor-rate.test.ts`
+**Touches:** `src/app/pricing/*`, `src/lib/failures.ts`, `test/e2e/pricing-page.ts`, `test/e2e/pricing.spec.ts`, `test/e2e/look-pages.spec.ts`, `test/e2e/labor-rate.spec.ts`, `test/save-labor-rate.test.ts`
 
 **Tests:**
 - Manual QA exercised by the browser suite, plus TDD for the save step.
 - AC-0025, AC-0026, AC-0029, AC-0030, AC-0036: a new `test/e2e/labor-rate.spec.ts`. AC-0029 extends the `/pricing` Tab list in `test/e2e/pricing-page.ts`.
 - AC-0027: one browser case, "0", showing its message and leaving the section's text as it was.
+- The `/pricing` list's button count in `test/e2e/pricing.spec.ts` and `test/e2e/look-pages.spec.ts` becomes `1 + 4 + 2`, and `groupHeadings` in `test/e2e/pricing-page.ts` leaves out the "Labor rate" heading. Approved under Ask first on 2026-12-06 (verification ledger, "First full run").
 - AC-0028, AC-0035, and AC-0039: a new `test/save-labor-rate.test.ts` drives the save step with a fake caller and a fake write, as `test/save-change.test.ts` drives the price save: a write that throws a refusal, a write that throws with no answer, and each of the three caller outcomes with a write that records its calls. The texts live in `src/lib/failures.ts` beside the change texts.
 
-**Done when:** `test/e2e/labor-rate.spec.ts`, `test/e2e/pricing.spec.ts`, and `test/save-labor-rate.test.ts` pass.
+**Done when:** `test/e2e/labor-rate.spec.ts`, `test/e2e/pricing.spec.ts`, `test/e2e/look-pages.spec.ts`, and `test/save-labor-rate.test.ts` pass.
 
 ### T6: The durable docs describe what shipped
 
@@ -248,3 +249,4 @@ Owned by: T4, T5
 
 - 2026-12-06: spec approved by the coordinating session (meat-ops-69) on the owner's delegation
 - 2026-12-06: plan approved by the coordinating session (meat-ops-69) on the owner's delegation
+- 2026-12-06: T1 to T7 done on `feat/labor-cost-per-batch`; the implementation review closed clean after four rounds (verification ledger)

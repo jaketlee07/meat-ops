@@ -36,7 +36,7 @@ export interface FinishedLot {
   costPerLb: number;
 }
 
-export interface RecentBatch {
+export interface RecentBatch extends BatchCrew {
   id: string;
   batchNumber: string;
   productionDate: string;
@@ -46,6 +46,16 @@ export interface RecentBatch {
   // Both null on a batch that is not reversed.
   reversedAt: string | null;
   reversalReason: string | null;
+}
+
+// A batch's crew columns as stored. Crew size and hours are both set or both
+// null; the rate and crew labor are both set only when the batch was costed with
+// crew labor.
+export interface BatchCrew {
+  crewSize: number | null;
+  crewHours: number | null;
+  laborRatePerHour: number | null;
+  laborPerFinishedLb: number | null;
 }
 
 export interface ReversalPreview {
@@ -149,7 +159,7 @@ export async function listRecentBatches(
   let batches = client
     .from("finished_goods")
     .select(
-      "batch_id, production_batches!inner(batch_number, production_date, raw_lbs_in, finished_lbs_out, cost_per_finished_lb, reversed_at, reversal_reason)",
+      "batch_id, production_batches!inner(batch_number, production_date, raw_lbs_in, finished_lbs_out, cost_per_finished_lb, reversed_at, reversal_reason, crew_size, crew_hours, labor_rate_per_hour, labor_per_finished_lb)",
       { count: "exact" },
     )
     .eq("finished_product_id", finishedProductId);
@@ -169,6 +179,10 @@ export async function listRecentBatches(
     costPerFinishedLb: row.production_batches.cost_per_finished_lb,
     reversedAt: row.production_batches.reversed_at,
     reversalReason: row.production_batches.reversal_reason,
+    crewSize: row.production_batches.crew_size,
+    crewHours: row.production_batches.crew_hours,
+    laborRatePerHour: row.production_batches.labor_rate_per_hour,
+    laborPerFinishedLb: row.production_batches.labor_per_finished_lb,
   }));
   return { batches: recent, total: count };
 }

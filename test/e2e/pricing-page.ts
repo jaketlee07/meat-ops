@@ -16,8 +16,10 @@ export const WHAT_IF_HEADING = "What if raw cost changes?";
 export const ZERO_ID = "00000000-0000-0000-0000-000000000000";
 
 export const NAV_CONTROLS = MENU_CONTROLS;
-// What Tab reaches after the cards, in order: the what-if form.
-export const WHAT_IF_CONTROLS = ["select #what-if-raw", "input #what-if-cost", "button Show prices"];
+// The Labor rate section's stops (labor-cost-per-batch AC-0029).
+export const LABOR_RATE_CONTROLS = ["input #labor-rate", "button Save rate"];
+// What Tab reaches after the cards, in order: the what-if form, then the Labor rate section.
+export const WHAT_IF_CONTROLS = ["select #what-if-raw", "input #what-if-cost", "button Show prices", ...LABOR_RATE_CONTROLS];
 
 export const GROUP_HEADINGS = ["Needs a new price", "Priced", "No cost yet"];
 
@@ -44,10 +46,10 @@ export function figure(scope: Locator, label: string): Locator {
   return factValue(scope, label);
 }
 
-// The group headings on the page, in order, without the what-if heading.
+// The group headings on the page, in order, without the what-if and Labor rate headings.
 export async function groupHeadings(page: Page): Promise<string[]> {
   const all = await page.getByRole("heading", { level: 2 }).allTextContents();
-  return all.map((text) => text.trim()).filter((text) => text !== WHAT_IF_HEADING);
+  return all.map((text) => text.trim()).filter((text) => text !== WHAT_IF_HEADING && text !== "Labor rate");
 }
 
 export function whatIf(page: Page) {

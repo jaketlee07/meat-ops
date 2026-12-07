@@ -37,6 +37,8 @@ const FIELD_IDS: Record<BatchField, string> = {
   finishedLbs: "finished-lbs",
   productionDate: "production-date",
   notes: "notes",
+  crewSize: "crew-size",
+  crewHours: "crew-hours",
 };
 
 const IDLE: SaveState = { status: "idle" };
@@ -78,6 +80,8 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
   const [finishedLbs, setFinishedLbs] = useState("");
   const [productionDate, setProductionDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [crewSize, setCrewSize] = useState("");
+  const [crewHours, setCrewHours] = useState("");
   const [today, setToday] = useState("");
 
   // What the form shows after its last Save or confirmation.
@@ -139,7 +143,16 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
     if (blocked || saving || awaiting) return;
     const date = deviceToday();
     setToday(date);
-    const fields: BatchFields = { productCode, rawLbs, finishedLbs, productionDate, notes, today: date };
+    const fields: BatchFields = {
+      productCode,
+      rawLbs,
+      finishedLbs,
+      productionDate,
+      notes,
+      crewSize,
+      crewHours,
+      today: date,
+    };
     const code = productCode.trim();
     if (code !== "" && !known.has(code)) {
       setAwaiting(fields);
@@ -189,6 +202,8 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
       setRawLbs("");
       setFinishedLbs("");
       setNotes("");
+      setCrewSize("");
+      setCrewHours("");
       headingRef.current?.focus();
     } else if (state.status === "refused") {
       messageRef.current?.focus();
@@ -360,6 +375,44 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
             {...describe("notes")}
           />
           {fieldError("notes")}
+        </div>
+
+        <div className={PAIR}>
+          <div className={PAIR_FIELD}>
+            <label htmlFor={FIELD_IDS.crewSize} className={LABEL}>
+              Crew size (optional)
+            </label>
+            <input
+              id={FIELD_IDS.crewSize}
+              name="crewSize"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              value={crewSize}
+              onChange={(event) => setCrewSize(event.target.value)}
+              className={`${CONTROL} tabular-nums`}
+              {...describe("crewSize")}
+            />
+            {fieldError("crewSize")}
+          </div>
+
+          <div className={PAIR_FIELD}>
+            <label htmlFor={FIELD_IDS.crewHours} className={LABEL}>
+              Crew hours (optional)
+            </label>
+            <input
+              id={FIELD_IDS.crewHours}
+              name="crewHours"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={crewHours}
+              onChange={(event) => setCrewHours(event.target.value)}
+              className={`${CONTROL} tabular-nums`}
+              {...describe("crewHours")}
+            />
+            {fieldError("crewHours")}
+          </div>
         </div>
 
         {/* The live region is in the page before it has text, so the refusal is announced. */}
