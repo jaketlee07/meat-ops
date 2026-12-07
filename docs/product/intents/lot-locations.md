@@ -3,7 +3,7 @@
 - **Slug:** lot-locations
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Parent intent:** capability:warehouse-locations
@@ -100,7 +100,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`lot-locations` (spec, now):** the developer loads a list of locations. One new engine operation moves a whole raw lot or finished lot to a location and keeps a record of each move: who, when, and from where to where. The Today page's Stock by lot shows each lot's location, or "No location yet", and the lbs of each product at each location. Unplaced lots come first, each with a way to move it.
+- **`lot-locations` (spec, shipped in PR #79, merged 2026-12-07):** the developer loads a list of locations. One new engine operation moves a whole raw lot or finished lot to a location and keeps a record of each move: who, when, and from where to where. The Today page's Stock by lot shows each lot's location, or "No location yet", and the lbs of each product at each location. Unplaced lots come first, each with a way to move it.
 
 ### Decomposition decisions
 
@@ -131,11 +131,18 @@ validation_hook:
   - How Stock by lot reads each lot's location and the lbs per location.
   - The move's lock order, from the probe above.
 - **Delivery questions:**
-  - Where does the move action sit in Stock by lot, and what does it ask for?
-  - How do lbs per location per product show beside the lots without crowding the section?
-  - Which moves are refused: to the lot's current location, for a void lot, or for a lot with no lbs left? Can a lot go back to "No location yet"?
-  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7).
+  - Where does the move action sit in Stock by lot, and what does it ask for? Settled by the coordinating session (meat-ops-69) on the owner's delegation, 2026-12-07: once any location is set up, each line of Stock by lot and each entry of its "Needs a location" list has a Move button, and Move opens one dialog that asks for one of the other locations (the `src/app/` row of `docs/architecture/overview.md`).
+  - How do lbs per location per product show beside the lots without crowding the section? Settled the same way: each group's heading has a line of its lbs by location under it, in the locations' name order with "No location yet" last, read from `v_location_stock` (`SYSTEM-SPEC.md` §4 and the `src/app/` row).
+  - Which moves are refused: to the lot's current location, for a void lot, or for a lot with no lbs left? Can a lot go back to "No location yet"? Settled the same way: a move is refused, in this order, for a kind other than raw or finished, no location, a location that does not exist, a lot that does not exist, a void lot or a reversed batch, a lot with no lbs left, and a lot already recorded at that location. A move always names a location, so a lot never goes back to "No location yet" (`SYSTEM-SPEC.md` §5, "Move a lot").
+  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7). Not yet: the two migrations, `20261207080951_lot_moves.sql` and `20261207081358_location_stock.sql`, reach it with the next push the owner approves (`hosted-real-data-load`, and the overview's "The hosted project"). The developer loads the real locations there afterwards.
 - **Provenance:** intent `lot-locations`, decomposed from `capability:warehouse-locations`, from owner notes pasted in chat (revision 2026-12-06, authority transferred to the repository).
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #79, merged as `f90a27d` on 2026-12-07 (America/Chicago); `docs/specs/lot-locations/spec.md`, Shipped, the intent's one delivery; its verification ledger's full runs, nine implementation review rounds, rebase onto `034ab13`, and close-out section; the navigator's record query, which shows `spec:lot-locations` under this intent with no delivery diagnostic.
+- **Still open after closure:** the check in De-risk's `validation_hook` still decides the bet, after the first 2 weeks of real use counted from when this intent and `lot-location-at-entry` have both shipped, and the owner (the developer) makes the by-hand check in the Outcome. The migrations `20261207080951_lot_moves.sql` and `20261207081358_location_stock.sql` reach the hosted project only with the push the owner approves (`hosted-real-data-load`, and the overview's "The hosted project"); the developer loads the real locations there afterwards.
+- **Follow-ons:** `lot-locations-review-nits` (Draft) holds the review leftovers. The parent `warehouse-locations` stays Draft while its other children, `lot-location-at-entry` and `trace-lot-location`, are Draft.
 
 ## Source
 

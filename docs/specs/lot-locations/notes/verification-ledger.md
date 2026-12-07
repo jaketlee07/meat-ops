@@ -192,3 +192,37 @@ The frontend reviewer, the adversarial reviewer, and the quality engineer read t
 - Under an agent, Next.js 16.4.2's `next build` stops on every other run with its security-upgrade notice (`SecurityFatalError`). The run script reruns once when it does. `next upgrade` was not run; the upgrade is the follow-on of the Draft intent `docs/product/intents/next-advisory-upgrade.md`.
 - AC-0042, full suite on `825d3ef`: pass. Right before the run, the folder check listed no folder running tests or the app, and the stack B guard passed. `/private/tmp/claude-501/s/755008002586/scratchpad/ll/full-run-6.sh` (the guard, then `E2E_PORT=3200 npm test`, run again once when the build stops on the notice): the first build stopped on the notice; the second run passed. Vitest 70 files, 1,316 passed; Playwright 1,388 passed in 14.3 min. The tree was clean at `825d3ef` before and after the run.
 - Review of the rebase: the adversarial reviewer read the range-diff and the five overlap files (`.context/reviews/impl-20261207-0237/rebase-*`). 1 Concern, sustained and fixed: the ledger still described the tree before the rebase. This entry records the rebase, the re-read of AC-0043 and AC-0044, the lints, and the full run on the rebased tree. Round 2 (`rebase-2-adversarial-reviewer-raw.md`): 2 Nits on this entry, both sustained and fixed. The overlap list now holds only the five files both sides changed, and the upgrade line cites the Draft intent as the follow-on, not as an owner decision. Round 3 (`rebase-3-adversarial-reviewer-raw.md`): Clean.
+
+## Close-out (2026-12-07)
+
+PR #79 merged at 2026-12-07T17:36:40Z (11:36 in America/Chicago) as `f90a27d`. Each Durable Outputs row was read against `main` at `13fc454`:
+
+- The schema and views: `SYSTEM-SPEC.md` §4 has `locations` under "Reference and catalog" and `lot_moves` under "Inventory and cost state", each with its columns and rules. Its views list has `v_lot_locations`, `v_location_stock`, and `v_stock_lots` with `location_id` and `location`. That matches `supabase/migrations/20261207080951_lot_moves.sql` and `20261207081358_location_stock.sql`.
+- The engine and its boundary: §5 names the move as a ninth operation that changes no lbs and no cost. Its "Move a lot" entry gives the refusals in AC-0013's order and the three checks after the lock, and the lock paragraph gives the move's lock for a raw lot and for a finished lot. §5's opening and §11 list `lot_moves` among the tables written only through operations.
+- The database and access: the overview's opening paragraph counts nine database functions that change the ledger. The Access model puts `locations` with the master data and `lot_moves` with the ledger tables, and lists the two views. Its `lot_moves` paragraph gives the grants. The Write path names `move_lot` and its lock, and the `supabase/migrations/` row names the lot locations.
+- The screens and data layer: the `src/app/` row names each line's Location and Move button, each group's lbs by location, the "Needs a location" list, and the dialog in `src/app/move/`. The `src/lib/` row names `listLocations`, `listLocationStock`, and `moveLot`. The `test/` row names `lot-moves.test.ts`, `location-stock.test.ts`, and `move-lot.test.ts`, and the `test/e2e/` row names `lot-locations.spec.ts`.
+- Maintainer procedure: the master-data paragraph says the developer loads and renames the real locations through the admin tooling, as vendors are loaded, never deletes one, and keeps real place names out of git. The `lot_moves` paragraph's history query is word for word `design.md` section 6's. It ran on stack B during the build (T6, under "Build"). It was not run again at close-out, because both local stacks now belong to other builds.
+- Decision record: each choice is current behavior in its home. One table for moves, with each lot's location read through a view, is in §4. The layout and the dialog are in the `src/app/` row. The refusals are in §5. "No screen shows who moved a lot" is in the `lot_moves` paragraph. The access model is in the Access model.
+- Delivery coordination: the navigator's record query shows `spec:lot-locations` under `intent:lot-locations` with no delivery diagnostic.
+
+The open Assumptions have homes:
+- The defaulted name limits, the empty-list rule, and the texts are the code's and its tests'.
+- The hosted push is covered by `hosted-real-data-load`, the overview's "The hosted project", and the intent's closure record, which names both migrations.
+- The missing experience-design pack is a tooling gap that leaves no product fact to keep.
+- How long "Needs a location" grows before the first moves is a question for real use, which the intent's spot check reads.
+- The intent's Delivery questions now point to where each was settled.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+
+- Five items went to a new Draft intent, `docs/product/intents/lot-locations-review-nits.md`, for the next review-nits clean-up:
+  - the per-row dialogs during a refresh, probe first (review round 6, Nit 3);
+  - beside it, the Move dialog reopened for the lot just moved during the refresh (review round 6, frontend Nit 2, refuted on authority);
+  - an emptied Stock by lot removing an open Move dialog (review round 8, the frontend reviewer's Not checked notes);
+  - beside it, a refresh removing a Move button after its dialog closed or one reached by Tab (review round 7, frontend Nit 1, refuted on authority);
+  - the AC-0036 refresh-gap test's title, which claims an order the test does not pin (the round 7 frontend reviewer's Not checked notes).
+- The spec-stage security Concern 1, refuted on authority: renaming a location changes where every lot at it appears to sit and how every past move reads, and keeps no record of the old name. It is the vendors pattern the design chose. `SYSTEM-SPEC.md` §4's `locations` entry now says so, so the accepted risk has a home that does not cool.
+- The `npm run audit` finding is already in `docs/product/intents/next-advisory-upgrade.md` (Draft), which holds the seven Next.js advisories. Its Boundary now also says that under an agent, Next.js 16.4.2 stops every other `next build` until the upgrade lands.
+
+The intent is Fulfilled with its closure record. Its validation hook and the by-hand check stay open in the intent. `docs/lifecycle/lot-locations.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-lot-locations` and the local branch `backup/lot-locations-pre-rebase` stay until 2027-01-06. The folder's ignored `.context/reviews/impl-20261207-0237/` holds the implementation review reports this ledger cites. The spec-stage reports are in the main folder's ignored `.context/reviews/0ab325a5-979b-4cce-a5ff-b382c4360ff6/`. Both go at the day-30 review.
