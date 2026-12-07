@@ -282,3 +282,21 @@ Both findings are sustained and fixed. The fixes are test-only, and no review ro
 - Full run, `E2E_PORT=3200 npm test` after the folder check and one primed build stop: pass. Vitest passed 1,190 tests in 63 files, in 50 s. Then the browser suite passed 1,321 tests in 14.1 min, with none failed or flaky.
 - `npm run build`, after one primed build stop: pass. `npm run typecheck`: pass. `npm run audit`: pass (exit 0), with the same 1 moderate advisory in `next`, below its `high` threshold.
 - Manual check: the 2026-12-06 print-to-PDF pass stands, because the rebase changes no invoice page code (meat-ops-69, on the owner's delegation, 2026-12-07).
+
+## Close-out (2026-12-07)
+
+PR #71 merged at 2026-12-07T07:11:48Z (01:11 in America/Chicago) as `8e534b0`. Each Durable Outputs row was read against `main` at `cb43764`:
+
+- Current product truth: `SYSTEM-SPEC.md` §4 names `customers.payment_terms_days` (whole days from 0 to 365, default 0), `business_details` with `business_name`, `address`, and `phone`, and `v_sale_invoice` with its twelve columns, as built.
+- Current architecture:
+  - The Access model lists `business_details` with the master-data tables and `v_sale_invoice` with the views. It says "The ten views" and lists ten, and the migrations create ten `public` views.
+  - The `supabase/migrations/` row names the column, the table, and the view.
+  - The `src/lib/` row names `sale-invoice.ts` (`readSaleInvoice`) and `formatTerms` ("Due on receipt" for 0 days, "Net N" otherwise).
+  - The `src/app/` row names `/sales/<sale id>/invoice`. It says eleven pages share the shell and lists eleven. Its eleven `fullWidth` pages match the eleven `page.tsx` files that pass it.
+  - The `test/` row names `sale-invoice-data.test.ts` and `terms-format.test.ts`, and the `test/e2e/` row names `sale-invoice.spec.ts`.
+- Decision rationale: `docs/product/intents/customer-invoices.md` now records the nine owner decisions under `### Decomposition decisions`, each with the option it beat, and the reason where the plan gives one. It also records the read-of-one-sale choice and its accepted cost. Each open line in the handoff, `## Unresolved questions`, and `Delivery questions` now points to its decision or is narrowed to saved invoices.
+- Follow-ons: the four print checks (the margins' title and address, the page title, the card's printed width, and the gray background) are now also in the saved-invoices item of the intent's Decomposition, so they outlive this folder. The spec's Follow-ons keep them as written.
+- Set aside, not deferred into saved invoices: the Invoice links' shared name, the taller Recent sales rows, the app-wide page title, and the parent menu link marked as the current page. They are now the Draft intent `docs/product/intents/sale-invoice-review-nits.md`, for the review-nits clean-up to sort.
+- The intent `customer-invoices` stays Draft. Its closure check is not-eligible: saved invoices are not yet cut, and the de-risk verdict waits for the demo.
+- The build folder `../meat-ops-sale-invoice` is kept until the day-30 review. Its ignored `.context/reviews/` holds the review reports this ledger cites.
+- Decided by the coordinating session (meat-ops-69) on the owner's delegation, 2026-12-07.
