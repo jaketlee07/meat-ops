@@ -19,7 +19,7 @@ import {
   type FailureStage,
 } from "../../lib/failures";
 import type { Location } from "../../lib/home";
-import { findLocation } from "../../lib/location-input";
+import { postedLocation } from "../../lib/location-input";
 import { isUuid } from "../../lib/invoices";
 import { costError, receivedDateError, weightError } from "../../lib/receipt-input";
 import type { ProductStock } from "../../lib/receiving";
@@ -250,18 +250,13 @@ export async function decideSave<C>(
   }
 
   // A stale or forged value is refused here, with no write call.
-  let location: Location | null = null;
-  if (locationValue !== null) {
-    let locations: Location[];
-    try {
-      locations = await deps.listLocations(client);
-    } catch (error) {
-      return saveFailed(error, "before-write");
-    }
-    const found = findLocation(locationValue, locations);
-    if (found === "unknown") return { status: "refused", message: `${NOT_SAVED_RECEIPTS} ${UNKNOWN_LOCATION}` };
-    location = found;
+  let location: Location | null | "unknown";
+  try {
+    location = await postedLocation(locationValue, () => deps.listLocations(client));
+  } catch (error) {
+    return saveFailed(error, "before-write");
   }
+  if (location === "unknown") return { status: "refused", message: `${NOT_SAVED_RECEIPTS} ${UNKNOWN_LOCATION}` };
   const named = location ? { location: location.name } : {};
 
   let lots: Lot[];

@@ -21,8 +21,11 @@ export function SavedResult({ saved }: { saved: Saved }) {
   return (
     <section aria-label="Saved receipts" className="@container/saved space-y-4">
       {saved.location !== undefined && (
-        <div className={`${CARD} [&>dl]:border-y-0`}>
-          <Facts rows={[["Location", saved.location]]} />
+        // In the lot cards' grid, so the card takes one lot card's width and its label stays near its value.
+        <div className={PAIR}>
+          <div className={`${CARD} [&>dl]:border-y-0`}>
+            <Facts rows={[["Location", saved.location]]} />
+          </div>
         </div>
       )}
       <ul className={PAIR}>

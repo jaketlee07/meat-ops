@@ -10,11 +10,11 @@
 -- that leaves the location out resolves to the one function and gets null, so
 -- an app build from before this change keeps saving.
 --
--- The first move takes no lock beyond the operation's first one: the location
--- check is a plain read, and the insert's foreign keys take a key-share lock
--- on the new lot, which only this transaction can see, and on the location,
--- which a rename does not block (the name's uniqueness is an expression index,
--- so a rename is not a key update).
+-- The first move waits on no lock beyond the operation's first one: the
+-- location check is a plain read, and the insert's foreign keys take key-share
+-- locks, on the new lot, which only this transaction can see, and on the
+-- location, which a rename does not block (the name's uniqueness is an
+-- expression index, so a rename is not a key update).
 
 -- ------------------------------------------------------------
 -- 1. receive_lot
@@ -289,12 +289,13 @@ begin
     where id = v_batch.id returning * into v_batch;
 
     insert into public.finished_goods(batch_id, finished_product_id, lbs_produced, lbs_remaining, cost_per_lb, produced_date)
-    values (v_batch.id, p_finished_product_id, v_finished_out, v_finished_out, v_cost_per_lb, p_production_date)
-    returning id into v_finished_id;
+    values (v_batch.id, p_finished_product_id, v_finished_out, v_finished_out, v_cost_per_lb, p_production_date);
 
     -- The finished lot's first move. moved_at keeps its default, now(), which
-    -- is also the batch's created_at.
+    -- is also the batch's created_at. The lot's id is read here, not returned
+    -- by the insert above, so a call with no location runs the base's statements.
     if p_location_id is not null then
+        select id into v_finished_id from public.finished_goods where batch_id = v_batch.id;
         insert into public.lot_moves (finished_goods_id, to_location_id, moved_by)
         values (v_finished_id, p_location_id, auth.uid());
     end if;

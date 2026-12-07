@@ -71,15 +71,23 @@ interface Measured {
   lines: number;
   spill: number;
   inside: boolean;
-  held: boolean;
+  outside: string[];
 }
 
 // The element against its own box (how many line boxes its text takes, how far it overflows, whether its text lies
-// inside it) and against the facts list's container (whether its box lies inside it, so no ancestor cuts it off).
+// inside it) and against each ancestor up to the page's main area or the dialog (`outside` lists those its box runs
+// past, so none can cut it off; a `display: contents` ancestor has no box and is skipped).
 async function measure(element: Locator): Promise<Measured> {
   return element.evaluate((node) => {
     const box = node.getBoundingClientRect();
-    const holder = node.closest("dl")!.parentElement!.getBoundingClientRect();
+    const within = (outer: DOMRect) => box.left >= outer.left - 0.5 && box.right <= outer.right + 0.5;
+    const outside: string[] = [];
+    for (let up = node.parentElement; up; up = up.parentElement) {
+      if (getComputedStyle(up).display !== "contents" && !within(up.getBoundingClientRect())) {
+        outside.push(up.tagName.toLowerCase());
+      }
+      if (up.matches("main, dialog, [role='dialog']")) break;
+    }
     const range = document.createRange();
     range.selectNodeContents(node);
     const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
@@ -91,7 +99,7 @@ async function measure(element: Locator): Promise<Measured> {
         rects.length > 0 &&
         Math.min(...rects.map((rect) => rect.left)) >= box.left - 0.5 &&
         Math.max(...rects.map((rect) => rect.right)) <= box.right + 0.5,
-      held: box.left >= holder.left - 0.5 && box.right <= holder.right + 0.5,
+      outside,
     };
   });
 }
@@ -106,7 +114,7 @@ async function expectLongNameWraps(page: Page, value: Locator, what: string): Pr
       expect(found.text, at).toBe(LONG_LOCATION);
       expect(found.spill, at).toBeLessThanOrEqual(1);
       expect(found.inside, at).toBe(true);
-      expect(found.held, at).toBe(true);
+      expect(found.outside, at).toEqual([]);
       if (width === 390) expect(found.lines, at).toBeGreaterThan(1);
       await expectNoSidewaysScroll(page);
     }
@@ -153,6 +161,7 @@ test.describe("Receiving", () => {
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await receiving.openForm(page);
     await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     expect(await checkPageState(page)).toEqual(withSelect(receiving.FORM_CONTROLS, "select #location", "button Save"));
@@ -302,6 +311,8 @@ test.describe("Production", () => {
   }) => {
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await production.openForm(page);
+    await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     expect(await checkPageState(page)).toEqual(withSelect(production.FORM_CONTROLS, "select #location", "button Save"));
@@ -453,6 +464,8 @@ test.describe("invoice review", () => {
     const id = await threeLineDraft();
     for (const name of NAMES_AS_INSERTED) await insertLocation(name);
     await invoices.openReview(page, id);
+    await expect(page.getByLabel(LOCATION_LABEL)).toHaveCount(1);
+    await expect(page.getByLabel(LOCATION_LABEL)).toHaveId("draft-location");
     expect(await optionTexts(select(page))).toEqual([NO_LOCATION_YET, ...NAMES_IN_ORDER]);
     await expect(select(page)).toHaveValue("");
     const stops = withSelect(invoices.reviewControls(3), "select #draft-location", "button Save receipts");

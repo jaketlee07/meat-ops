@@ -497,7 +497,7 @@ it("lot-location-at-entry AC-0021: a location value the list does not hold, an i
   }
 });
 
-it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the one write call with its id, and the saved result names it once", async () => {
+it("lot-location-at-entry: a held location reaches the one write call with its id, and the saved result names it once", async () => {
   const { calls, locationIds, deps } = locationDeps(async () => [COOLER_A]);
   const state = await decideSave(TWO, deps, COOLER_A.id);
   expect(calls).toEqual([`readBefore ${TOM}`, "listLocations", "write", "readAfter"]);
@@ -507,7 +507,7 @@ it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the one writ
   for (const lot of state.lots) expect(lot).not.toHaveProperty("location");
 });
 
-it("lot-location-at-entry AC-0031: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
+it("lot-location-at-entry: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
   // spyDeps' location list throws if it is read.
   const { calls, deps } = spyDeps();
   const locationIds: Array<string | null> = [];

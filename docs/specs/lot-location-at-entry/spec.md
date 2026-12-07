@@ -145,7 +145,8 @@ In these criteria, Cooler A is a made-up location loaded through `pg`, a raw lot
 
 ## Follow-ons
 
-none
+- One lock-wait helper: `test/batch-reversal.test.ts` and `test/lot-moves.test.ts` each keep a local copy of `relationsHeldWhileWaiting`, which `test/db.ts` now exports. A fix to how a wait is detected must reach all three until those two suites import the shared one.
+- One layout measurement for the location browser specs: `test/e2e/lot-locations.spec.ts`, `test/e2e/trace-locations.spec.ts`, and `test/e2e/lot-location-at-entry.spec.ts` each measure a wrapped value with their own helper. One shared helper that checks every ancestor for clipping would keep a fix to one from missing the others.
 
 ## Assumptions
 

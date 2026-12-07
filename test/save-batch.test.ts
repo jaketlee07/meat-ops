@@ -302,7 +302,7 @@ it("lot-location-at-entry AC-0021: a location value the list does not hold, an i
   }
 });
 
-it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the write with its id, and the saved result names it", async () => {
+it("lot-location-at-entry AC-0017: a held location reaches the write with its id, and the batch result lists it after Cost per finished lb", async () => {
   const { calls, writes, deps } = locationDeps(async () => [COOLER_A]);
   const state = saved(await decideSave(validFields, deps, COOLER_A.id));
   expect(calls).toEqual(["readBefore", "listLocations", "write", "readAfter"]);
@@ -313,7 +313,7 @@ it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the write wi
   expect(view.lines.at(-2)?.label).toBe("Cost per finished lb");
 });
 
-it("lot-location-at-entry AC-0031: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
+it("lot-location-at-entry: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
   const { calls, writes, deps } = locationDeps(unreachable);
   const state = saved(await decideSave(validFields, deps, null));
   expect(calls).toEqual(["readBefore", "write", "readAfter"]);

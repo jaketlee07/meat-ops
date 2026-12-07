@@ -11,7 +11,7 @@ import {
   type FailureStage,
 } from "../../lib/failures";
 import type { Location } from "../../lib/home";
-import { findLocation } from "../../lib/location-input";
+import { postedLocation } from "../../lib/location-input";
 import type { BatchCrew, FinishedLot, FinishedProduct, LotUsed } from "../../lib/production";
 import type { ProductStock } from "../../lib/receiving";
 import type { ProductionBatch } from "../../lib/rpc";
@@ -108,18 +108,13 @@ export async function decideSave<C>(
   if (!before.ok) return { status: "invalid", fieldErrors: before.errors };
 
   // A stale or forged value is refused here, with no write call.
-  let location: Location | null = null;
-  if (locationValue !== null) {
-    let locations: Location[];
-    try {
-      locations = await deps.listLocations(client);
-    } catch (error) {
-      return failed(error, "before-write");
-    }
-    const found = findLocation(locationValue, locations);
-    if (found === "unknown") return { status: "refused", message: `${NOT_SAVED_BATCH} ${UNKNOWN_LOCATION}` };
-    location = found;
+  let location: Location | null | "unknown";
+  try {
+    location = await postedLocation(locationValue, () => deps.listLocations(client));
+  } catch (error) {
+    return failed(error, "before-write");
   }
+  if (location === "unknown") return { status: "refused", message: `${NOT_SAVED_BATCH} ${UNKNOWN_LOCATION}` };
   const named = location ? { location: location.name } : {};
 
   let batch: ProductionBatch;

@@ -6,6 +6,7 @@ import {
   type ReceiptSaveDeps,
   type ReceiptVoidDeps,
 } from "../src/app/receiving/save-receipt.js";
+import { readLocation } from "../src/lib/location-input.js";
 import { RpcError, type Lot } from "../src/lib/rpc.js";
 
 const ready: ReceiptReadyToWrite = {
@@ -193,7 +194,7 @@ it("lot-location-at-entry AC-0021: a location value the list does not hold, an i
   }
 });
 
-it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the write with its id, and the saved result names it", async () => {
+it("lot-location-at-entry: a held location reaches the write with its id, and the saved result names it", async () => {
   const write = vi.fn(async () => lot);
   const result = await decideReceiptSave(
     new FormData(),
@@ -204,7 +205,7 @@ it("lot-location-at-entry AC-0015, AC-0017: a held location reaches the write wi
   expect(result).toMatchObject({ status: "saved", location: "Cooler A" });
 });
 
-it("lot-location-at-entry AC-0031: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
+it("lot-location-at-entry: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
   const write = vi.fn(async () => lot);
   // saveDeps' location list throws if it is read.
   const result = await decideReceiptSave(new FormData(), saveDeps({ write }), null);
@@ -230,4 +231,38 @@ it("lot-location-at-entry: a location list read that fails is a before-write fai
   expect(result).toEqual({ status: "refused", message: "The receipt wasn't saved. Try again in a moment." });
   expect(write).not.toHaveBeenCalled();
   expect(lines).toEqual([["saveReceipt failed at before-write: listLocations failed: fetch failed"]]);
+});
+
+it("lot-location-at-entry AC-0021: a posted location part that is not text is refused with no write call", async () => {
+  const formData = new FormData();
+  formData.set("location", new Blob([COOLER_A.id]), "location.txt");
+  const write = vi.fn(async () => lot);
+  const result = await decideReceiptSave(
+    formData,
+    saveDeps({ listLocations: async () => [COOLER_A], write }),
+    readLocation(formData),
+  );
+  expect(result).toEqual({ status: "refused", message: UNKNOWN_LOCATION_REFUSAL });
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("lot-location-at-entry: no location is read from a blank field, a missing one, or a post that is not form data", () => {
+  const blank = new FormData();
+  blank.set("location", "");
+  expect(readLocation(blank)).toBeNull();
+  expect(readLocation(new FormData())).toBeNull();
+  // A forged post can carry any value; the save then settles the caller first, as before this field.
+  expect(readLocation("not form data" as unknown as FormData)).toBeNull();
+});
+
+it("lot-location-at-entry: a post that is not form data still meets the caller check first", async () => {
+  const forged = "not form data" as unknown as FormData;
+  const write = vi.fn(async () => lot);
+  const result = await decideReceiptSave(
+    forged,
+    saveDeps({ caller: async () => ({ status: "ended" }), write }),
+    readLocation(forged),
+  );
+  expect(result).toEqual({ status: "refused", message: "You're signed out. Sign in again to save this receipt." });
+  expect(write).not.toHaveBeenCalled();
 });

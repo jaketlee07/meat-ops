@@ -433,13 +433,17 @@ type Hold = [sql: string, values?: unknown[]];
 // Runs `call` as the operator while another session holds `holds` in one open
 // transaction. The call's statement_timeout is short, so a wait on the holder
 // fails it with SQLSTATE 57014 rather than hanging. A call that returns is
-// committed before the holder rolls back.
+// committed before the holder rolls back. Each hold must lock exactly one row,
+// since a hold that matches none would let any call pass.
 async function callWhileHeld(holds: Hold[], call: OpCall): Promise<CallOutcome> {
   const holder = await pool.connect();
   const session = await pool.connect();
   try {
     await holder.query("begin");
-    for (const [sql, values] of holds) await holder.query(sql, values);
+    for (const [sql, values] of holds) {
+      const { rowCount } = await holder.query(sql, values);
+      expect(rowCount, sql).toBe(1);
+    }
     await session.query("begin");
     await session.query("set local role authenticated");
     await session.query("select set_config('request.jwt.claims', $1, true)", [
@@ -457,6 +461,7 @@ async function callWhileHeld(holds: Hold[], call: OpCall): Promise<CallOutcome> 
     }
   } finally {
     await holder.query("rollback").catch(() => undefined);
+    await session.query("rollback").catch(() => undefined);
     holder.release();
     session.release();
   }

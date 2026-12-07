@@ -11,7 +11,7 @@ import {
   type FailureStage,
 } from "../../lib/failures";
 import type { Location } from "../../lib/home";
-import { findLocation } from "../../lib/location-input";
+import { postedLocation } from "../../lib/location-input";
 import {
   parseVoidReason,
   type ReceiptField,
@@ -142,18 +142,13 @@ export async function decideReceiptSave<C>(
   const { product, stockBefore, pricesBefore, vendors } = prior;
 
   // A stale or forged value is refused here, with no write call.
-  let location: Location | null = null;
-  if (locationValue !== null) {
-    let locations: Location[];
-    try {
-      locations = await deps.listLocations(client);
-    } catch (error) {
-      return saveFailed(error, "before-write");
-    }
-    const found = findLocation(locationValue, locations);
-    if (found === "unknown") return refused(`${NOT_SAVED} ${UNKNOWN_LOCATION}`);
-    location = found;
+  let location: Location | null | "unknown";
+  try {
+    location = await postedLocation(locationValue, () => deps.listLocations(client));
+  } catch (error) {
+    return saveFailed(error, "before-write");
   }
+  if (location === "unknown") return refused(`${NOT_SAVED} ${UNKNOWN_LOCATION}`);
 
   let lot: Lot;
   try {
