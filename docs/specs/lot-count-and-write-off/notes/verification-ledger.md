@@ -91,3 +91,29 @@ Execution observations, newest last. Each entry names the task, the command, and
   - `test/e2e/receiving-page.ts`: AC-0059's exports.
 - 2026-12-07, AC-0059. `git diff cb43764 -- test/e2e/receiving-page.ts` after the same fetch: one hunk after line 327, 74 lines added and none removed. Every addition is a new export (four message constants, one interface, and eight functions) or its body and comments. No existing export changes.
 
+
+## Close-out (2026-12-07)
+
+PR #77 merged at 2026-12-07T08:09:39Z (02:09 in America/Chicago) as `edb264b`. Each Durable Outputs row was read against `main` at `35c81e4`:
+
+- The screens: the overview's `src/app/` row names Adjust on every receipt that is not void, emptied lots included; in the table look it wraps under Correct with every column keeping its width, and in the card look it follows Correct. It names the dialog with "Lbs left now" over the lot's "Remaining now", the four reasons, the optional note, and the warning before "Save adjustment" as part of the dialog's accessible description; the database's range refusal under the lbs field; the "Lot adjusted" panel with the lot, stock, and suggested price tables and the reason and note read back from the adjustment row; `adjustLot` among the actions `_server/caller.ts` settles; and the Adjust dialog in the label-style, pending, and search-keeps-its-actions lists.
+- The data layer: the `src/lib/` row names `adjustment-input.ts` with the lbs-left rule, the four reasons, and the note of at most 500 characters; a lot's latest adjustment, its reason and note, among the `receiving.ts` reads; and the adjustment's texts and `adjustLot` among the logged actions in `failures.ts`.
+- The test suites: the `test/` row names `adjustment-rules.test.ts` and `save-adjustment.test.ts`, and the `test/e2e/` row names `adjust.spec.ts`.
+- Decision record: each choice listed above the Outcome appears in the `src/app/` or `src/lib/` row as current behavior: the lbs left now with Remaining under the field, Adjust on every receipt that is not void, the three result tables, the labels and the warning's place, the kept column widths with Adjust under Correct, the 500-character note, the range message under the lbs field, and the caller-first save logged as `adjustLot`.
+- Delivery coordination: the navigator's record query shows `spec:lot-count-and-write-off` under `intent:lot-count-and-write-off` with no delivery diagnostic.
+
+The open Assumptions have homes: each Defaulted text is the code's and its tests', and how often the plant counts is in the intent's Unresolved questions. The intent's Delivery questions now point to where each was settled.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+
+- Four items went to a new Draft intent, `docs/product/intents/lot-count-and-write-off-review-nits.md`:
+  - the six places that still say a third Escape closes a dialog mid-save, or press Escape three times (the Amendment entry above);
+  - `NUMBER_TEXT`'s backtracking on a long run of digits (security, round 1, Nit 2);
+  - the three dialogs with no reopen path (adversarial, round 3);
+  - the "Stock and prices" card's one-letter wrap at 1280 px with 32 px text (round 2 capture).
+- The seven Next.js advisories in `main` (security, round 1, Concern 1) went to a new Draft intent, `docs/product/intents/next-advisory-upgrade.md`, with the untraced SVG question. `app-https-hosting`'s online step now says that upgrade must merge before the app goes online.
+- Left with no follow-on: at 1280 px with 32 px text, the Adjust dialog scrolls inside itself and Save adjustment is reached by scrolling or by Tab (round 2 captures and dialog-fit probe). Correct's dialog does the same at that size, by more.
+
+The intent is Fulfilled with its closure record. Its kill condition and 30-day measures stay open in the intent. `docs/lifecycle/lot-count-and-write-off.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-lot-count-and-write-off` stays until 2027-01-06: its ignored `.context/reviews/lot-impl/` and `.context/lot-impl/` hold the review reports, logs, captures, and probe sources this ledger cites. It goes at the day-30 review.
