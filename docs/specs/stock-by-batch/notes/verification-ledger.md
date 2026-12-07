@@ -83,3 +83,9 @@ Each Durable Outputs row, read against the migration and the code:
 - AC-0026: right before the seed, the folder check listed only `/Users/jakelee/Developer/meat-ops-sale-invoice`, which has no `supabase/.env` and so uses stack A. No other folder was on stack B. A scratch Vitest file, copied in as `test/zz-timing.test.ts` and deleted in the same command, ran `npx vitest run test/zz-timing.test.ts`. It reset the data, received 1,000 lots of 1 lb as `L-TIME-00000` to `L-TIME-00999` in one operator transaction, and confirmed with SQL that `v_stock_lots` held 1,000 rows. It then signed in as the operator and ran `listStockLots` 5 times. It timed each request to `v_stock_lots` from when the request was sent to when its body was read, using a `fetch` wrapper installed before the client was made. Pass: every run read 1,000 lines with no error, in two requests each.
   - Request 1 (rows 0 to 499): median 19.1 ms, range 15.9 to 35.6 ms.
   - Request 2 (rows 500 to 999): median 22.9 ms, range 17.1 to 28.3 ms.
+
+## Code review round 1 (post-gates, 2026-12-06, in progress)
+
+- Raw reports, saved verbatim and valid, in `.context/reviews/3e8c7c1d-2f72-4e46-9fdb-5308e3965356/1-post-gates-*-raw.md`: adversarial-reviewer 3 findings, quality-engineer 5, frontend-reviewer 2, security-reviewer Clean with a Not checked section. Adjudication was started for all four; no disposition is recorded yet.
+- `npm run audit`: pass (one moderate advisory). `lint-spec-status`, `lint-graph-pointers --base-ref origin/main`, and `lint-priority-field`: pass.
+- Probe for the adversarial review's finding 2, read-only on stack B holding 1,000 rows: `offset=500&limit=500` answered HTTP 206 with `500-999/1000`; `offset=1500&limit=500` answered HTTP 416, `PGRST103`, "An offset of 1500 was requested, but there are only 1000 rows." So a page read past a shrunken count is refused rather than retried.
