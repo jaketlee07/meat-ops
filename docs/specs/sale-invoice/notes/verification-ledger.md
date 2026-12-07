@@ -195,7 +195,7 @@ Scope: the frontend hunks of `/Users/jakelee/Developer/meat-ops/.context/reviews
 
 Hard rule 3: the delta adds no new figure to the screen. Hard rule 4: the four touched frontend files contain no em or en dash.
 
-Clean — ready to commit.
+The Clean sentinel.
 
 ### quality-engineer, round 2, complete report
 
@@ -251,7 +251,7 @@ Both findings are sustained and fixed. The fixes are test-only, and no review ro
   - Slot fix 2: before, 226 dead `pg_class` rows and slot `cainophile_czeh89mr` 35 transactions behind. After, 0 dead rows and `cainophile_ynr2btp4` 6 behind.
   - `npm run gen:types` left `src/lib/database.types.ts` unchanged. `npm run typecheck`: pass.
 
-## Final full run, on the rebased tree (2026-12-06)
+## Final full run on the `8520bfb` tree (2026-12-06)
 
 - After the folder check and slot fix 2: `npx vitest run` passed, 1,174 tests in 62 files, 65 s. Then, after one primed build stop, `npm run test:e2e` passed, 1,310 tests, 18.8 min, with none failed or flaky. Together these are the two halves of `npm test`, with the primed stop between them that this Mac's agent-run builds need.
 - `npm run build`, after one primed build stop: pass. Then, after the folder check, `supabase db reset` and the seed load (exit 0) left stack A with the seeded sale `S-20260521-fe6e68` (Fulton Market Deli, terms 30). `npm run start` serves the build on `127.0.0.1:3000` only.
@@ -267,3 +267,18 @@ Both findings are sustained and fixed. The fixes are test-only, and no review ro
 - Its two notes go to the saved-invoices follow-on, not this delivery:
   - The printed card keeps its screen width, about half a Letter page, centered at the top.
   - With Chrome's "Background graphics" on, which is off by default, the page's light gray prints around the white card.
+
+## Rebase onto `origin/main` at `44597c5` (2026-12-07)
+
+- `stock-by-batch` merged first (PR #72, merge commit `44597c5`), so the coordinating session, meat-ops-69, asked on the owner's delegation for this rebase, on stack B because stack A was in use. The runs above were on the `8520bfb` tree; this section is the run that counts for the PR.
+- Conflict: only `docs/architecture/overview.md`. Both sides edited the same Areas rows (`supabase/migrations/`, `supabase/seed.sql`, `src/lib/`, `src/app/`, `test/`, `test/e2e/`) and the Access model's view list.
+  - Each row was merged word by word against `8520bfb`. One clash, in the `src/lib/` row: the invoice read now sits before main's "the sale and lot trace reads", with main's "and the \"Today\" reads in `home.ts`" kept at the end of the list.
+  - Both sides had changed "The eight views" to "The nine views", each adding one view. With `v_sale_invoice` and `v_stock_lots` both listed, it now reads "The ten views".
+- `SYSTEM-SPEC.md`, `src/app/globals.css`, and `test/db.ts` merged on their own. Every line either side added is in the result verbatim: main's Stock by lot rules and this branch's print rule, and every `PARAM_TYPES` entry from both sides.
+- `src/lib/database.types.ts`: main's file, regenerated. It equals this branch's file plus main's `v_stock_lots` block.
+- The migration keeps its name: `20261207044510_sale_invoice.sql` sorts after main's `20261207044052_stock_lots.sql`, and the two share no object.
+- Resolution review: one adversarial delta review of the conflict resolutions, asked for by meat-ops-69. It found 1 concern: this ledger still recorded the `8520bfb` tree's run as the final one. This section and the heading above fix it. It reproduced each clean three-way merge exactly, and found every count in `overview.md` right for both features together.
+- Stack B rebuild: `supabase/.env` copied from `supabase/stack-b.env`. After the stack B folder check, `npm run db:reset:stack-b` applied every migration through `20261207044510_sale_invoice`. `.env` was remade from stack B's `supabase status`, and `npm run gen:types` ran. Stack B runs no Realtime, so no slot fix was needed.
+- Full run, `E2E_PORT=3200 npm test` after the folder check and one primed build stop: pass. Vitest passed 1,190 tests in 63 files, in 50 s. Then the browser suite passed 1,321 tests in 14.1 min, with none failed or flaky.
+- `npm run build`, after one primed build stop: pass. `npm run typecheck`: pass. `npm run audit`: pass (exit 0), with the same 1 moderate advisory in `next`, below its `high` threshold.
+- Manual check: the 2026-12-06 print-to-PDF pass stands, because the rebase changes no invoice page code (meat-ops-69, on the owner's delegation, 2026-12-07).
