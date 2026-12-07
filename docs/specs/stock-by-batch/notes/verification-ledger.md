@@ -70,3 +70,16 @@ Each Durable Outputs row, read against the migration and the code:
 - Decision record: the criteria are unchanged, and the `src/app` row states each choice as current behavior.
 - Delivery coordination: the navigator check runs at close-work.
 - No em dash was added to any of the three docs.
+
+## T5 (2026-12-06)
+
+- AC-0024: folder check, then `E2E_PORT=3200 npm test` at 07e27b7, run once a priming `npm run build` had stopped on the Next.js notice. Pass: Vitest 1,172 tests in 61 files, then the browser suite 1,295 tests (13.4 min). The whole run took 848 s. `pg_class` held 705 rows before and after, so the Realtime-slot approval was not used.
+- AC-0025: `git diff origin/main...HEAD -- test/` and `git status --short test/` (no untracked test file). Changes to existing test files:
+  - `test/e2e/home-page.ts`: `SECTIONS` gains "Stock by lot" fifth, and the helper comment says five sections. `test/e2e/home.spec.ts`: the section-order test's title says five sections and names AC-0014. Both are in the AC-0014 item.
+  - `test/home-reads.test.ts`: `listStockLots` joins the list of Today's reads. The source-check titles name AC-0013, the pages they build hold eight reads, and the message reads "the elements are not the eight reads, once each" in all four places. The two pages that drop or rename `listStockOnHand` still drop or rename it. All are in the AC-0013 item. The new `RELATIONS_AND_READS` entry adds a test, which is not a changed expectation.
+  - `test/sales-data.test.ts`: the three AC-0135 calls pass `(row) => row.sale_item_id, "sale lines"`. The rows and messages they assert are unchanged.
+  - `test/db.ts`: `PARAM_TYPES` gains `p_lot_number` and `p_batch_number`, a helper and not an expectation.
+  - No other existing test file changed.
+- AC-0026: right before the seed, the folder check listed only `/Users/jakelee/Developer/meat-ops-sale-invoice`, which has no `supabase/.env` and so uses stack A. No other folder was on stack B. A scratch Vitest file, copied in as `test/zz-timing.test.ts` and deleted in the same command, ran `npx vitest run test/zz-timing.test.ts`. It reset the data, received 1,000 lots of 1 lb as `L-TIME-00000` to `L-TIME-00999` in one operator transaction, and confirmed with SQL that `v_stock_lots` held 1,000 rows. It then signed in as the operator and ran `listStockLots` 5 times. It timed each request to `v_stock_lots` from when the request was sent to when its body was read, using a `fetch` wrapper installed before the client was made. Pass: every run read 1,000 lines with no error, in two requests each.
+  - Request 1 (rows 0 to 499): median 19.1 ms, range 15.9 to 35.6 ms.
+  - Request 2 (rows 500 to 999): median 22.9 ms, range 17.1 to 28.3 ms.
