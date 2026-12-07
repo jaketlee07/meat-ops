@@ -188,15 +188,19 @@ it("AC-0005: lowest_paid and highest_paid are the least and greatest current cos
 
 it("AC-0006: the lowest and the highest cost each carry the vendor and received date of their own receipt", async () => {
   const north = await addVendor("North Test Packers");
-  await receive(RAW_TOM_ID, VENDOR_ID, 300, 1.68, "2026-12-02");
-  await receive(RAW_TOM_ID, north, 700, 1.8125, "2026-12-04");
+  const south = await addVendor("South Test Meats");
+  // The highest cost is the earliest receipt and the lowest a middle one, while the latest receipt
+  // has a cost between them, so neither extreme can be picked by date.
+  await receive(RAW_TOM_ID, north, 700, 1.8125, "2026-12-02");
+  await receive(RAW_TOM_ID, VENDOR_ID, 300, 1.68, "2026-12-03");
+  await receive(RAW_TOM_ID, south, 100, 1.75, "2026-12-05");
 
   const row = await rowFor(RAW_TOM_ID);
-  expect([row.lowest_paid, row.lowest_vendor, row.lowest_received]).toEqual(["1.6800", "Reyes Meats", "2026-12-02"]);
+  expect([row.lowest_paid, row.lowest_vendor, row.lowest_received]).toEqual(["1.6800", "Reyes Meats", "2026-12-03"]);
   expect([row.highest_paid, row.highest_vendor, row.highest_received]).toEqual([
     "1.8125",
     "North Test Packers",
-    "2026-12-04",
+    "2026-12-02",
   ]);
 });
 

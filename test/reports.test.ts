@@ -46,6 +46,60 @@ it("AC-0019: when only one of from and to is in the address, the other takes its
   expect(reportPeriod({ to: "2026-12-03" }, "2026-12-06").period).toEqual({ from: "2026-12-01", to: "2026-12-03" });
 });
 
+// A stand-in client whose one page holds the given rows.
+function clientWith(rows: Record<string, unknown>[]): TypedClient {
+  const reads = { order: () => reads, range: async () => ({ data: rows, error: null, count: rows.length }) };
+  return { rpc: () => reads } as unknown as TypedClient;
+}
+
+const PERIOD = { from: "2026-12-01", to: "2026-12-06" };
+
+it("the read turns a product with receipts into a line whose lowest and highest each keep their own cost, vendor, and date, and one without into a line with no figures", async () => {
+  const withReceipts = {
+    product_id: "00000000-0000-0000-0000-000000000001",
+    code: "RAW-ONE",
+    description: "Test raw one",
+    receipts: 3,
+    lbs_received: 1100,
+    average_paid: 1.7801,
+    lowest_paid: 1.68,
+    lowest_vendor: "Low Test Packers",
+    lowest_received: "2026-12-03",
+    highest_paid: 1.8125,
+    highest_vendor: "High Test Packers",
+    highest_received: "2026-12-02",
+  };
+  const without = {
+    product_id: "00000000-0000-0000-0000-000000000002",
+    code: "RAW-TWO",
+    description: "Test raw two",
+    receipts: 0,
+    lbs_received: 0,
+    average_paid: null,
+    lowest_paid: null,
+    lowest_vendor: null,
+    lowest_received: null,
+    highest_paid: null,
+    highest_vendor: null,
+    highest_received: null,
+  };
+  expect(await getRawCostReport(clientWith([withReceipts, without]), PERIOD)).toEqual([
+    {
+      productId: withReceipts.product_id,
+      code: "RAW-ONE",
+      description: "Test raw one",
+      figures: {
+        receipts: 3,
+        lbsReceived: 1100,
+        averagePaid: 1.7801,
+        lowest: { cost: 1.68, vendor: "Low Test Packers", received: "2026-12-03" },
+        highest: { cost: 1.8125, vendor: "High Test Packers", received: "2026-12-02" },
+      },
+    },
+    { productId: without.product_id, code: "RAW-TWO", description: "Test raw two", figures: null },
+  ]);
+});
+
 it("a product with a period receipt but a missing figure fails the read instead of showing a gap", async () => {
   const row = {
     product_id: "00000000-0000-0000-0000-000000000001",
@@ -61,9 +115,7 @@ it("a product with a period receipt but a missing figure fails the read instead 
     highest_vendor: null,
     highest_received: "2026-12-03",
   };
-  const reads = { order: () => reads, range: async () => ({ data: [row], error: null, count: 1 }) };
-  const client = { rpc: () => reads } as unknown as TypedClient;
-  await expect(getRawCostReport(client, { from: "2026-12-01", to: "2026-12-06" })).rejects.toThrow(
+  await expect(getRawCostReport(clientWith([row]), PERIOD)).rejects.toThrow(
     /^getRawCostReport failed: the database sent a row without a required column$/,
   );
 });

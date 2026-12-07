@@ -90,7 +90,7 @@ The last diff runs from spec `bef9c9f3` and plan `bfb4b7de` (round 4's reviewed 
 
 ### Implementation review, round 1 (2026-12-07)
 
-Subject: the staged build against `456c5fd`, with T1 to T4 green and the full run in progress. Raw reports are in `.context/reviews/stock-reports-build/` (ignored), one `1-post-gates-<role>-raw.md` per reviewer.
+Subject: the staged build against `456c5fd`, the spec commit before the rebase (it is `af4c685` on the pushed branch), with T1 to T4 green and the full run in progress. Raw reports are in `.context/reviews/stock-reports-build/` (ignored), one `1-post-gates-<role>-raw.md` per reviewer.
 
 - security-reviewer: Clean. It confirmed both build checks: AC-0014 uses the `readOnly` option, and the body is one query with no exception handler. Its Not checked list names runtime probes, the hosted project, pg_graphql exposure, dependency CVEs, a whole-history query's cost, and a line-by-line read of the doc prose. None is a finding.
 - experience-reviewer: not installed, so not run. design-reviewer: not warranted, since no architecture artifact changed.
@@ -125,3 +125,19 @@ Checks after the fixes (2026-12-07, stack B):
   - `test/db.ts`: `"raw_cost_report"` in `OperationName`, `p_from` and `p_to` in `PARAM_TYPES`, and the `readOnly` option on `inOperatorTransaction`, whose comment gained a sentence. No assertion changed.
   - `test/global-setup.ts`: the restore of the function's EXECUTE grant after a killed run.
   `git status --short test/` is empty. No expectation in an existing test file changed, so no Ask first approval was needed.
+- AC-0038: on the rebased branch, after the folder check, `E2E_PORT=3200 npm test` passed on 2026-12-07 from 07:24 to 07:38 UTC: 1,212 Vitest tests in 65 files and 1,344 browser tests in 13.4 min.
+
+### Implementation review, round 2 (2026-12-07)
+
+Subject: the fixes since round 1, diffed from round 1's subject rebuilt as a commit (`1fcc7e0`, on no branch) to `efb7e76` over the branch's files. Raw reports are `2-post-gates-<role>-raw.md` in the same folder.
+
+| Reviewer | Finding | Disposition |
+| --- | --- | --- |
+| adversarial 1 (Concern) | T2's `Tests` still named the stand-in for AC-0016 | Fixed. T2's `Tests` names the non-operator test against the stack and the pure test of the read's check. No plan line names a stand-in for AC-0016. |
+| adversarial 2 (Nit) | Round 1's subject commit is on no branch after the rebase | Fixed. Round 1's subject line says `456c5fd` is the pre-rebase copy of `af4c685`. |
+| quality 1 (Concern) | No fixture pinned the highest cost's own ranking | Fixed. The new AC-0006 test's highest cost is the earliest receipt, its lowest a middle one, and its latest receipt costs between them. On stack B, a function that ranked the highest by date before cost failed that test only; the real function was then restored (body md5 `c1f8fe5d...` again). |
+| quality 2 (Concern) | No passing case for the read's lines in Vitest | Fixed. A pure test in `test/reports.test.ts` turns a complete row and a no-receipt row into the expected lines, with a different vendor, cost, and date at each extreme. A read that filled the lowest from the highest columns failed it. |
+| security | Clean | Its Not checked list names runtime probes, error redaction, logging (a repo-wide pattern), and the round 1 items. None is a finding. |
+
+- After these fixes, `test/raw-cost-report.test.ts` and `test/reports.test.ts` pass (23 tests), and `npm run typecheck` passes.
+

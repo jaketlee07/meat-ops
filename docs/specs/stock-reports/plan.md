@@ -158,7 +158,8 @@ Owned by: T3
 **Tests:** (TDD in Vitest: pure for the period, against the local stack for the read)
 - AC-0017, AC-0018, and AC-0019: the period function with each case the criteria list and a given today.
 - AC-0015: `max_rows` read from `supabase/config.toml` as `test/sales-data.test.ts` reads it; `max_rows` + 1 active raw products inserted with SQL, with codes that sort in a known order; the read as the operator returns that many lines whose `product_id` order equals the function's rows read with SQL, ordered by `code`.
-- AC-0016: a stand-in client whose `rpc` answers with an error, so no grant changes.
+- AC-0016: the read as the non-operator, against the local stack: the function refuses the call, so no grant changes, and the read throws with its name and ` failed:`.
+- Pure, with a stand-in client: a product with a period receipt but a null figure, vendor, or date fails the read instead of showing a gap.
 
 **Done when:** `test/reports.test.ts` and `test/raw-cost-report.test.ts` pass, and `npm run typecheck` passes.
 
