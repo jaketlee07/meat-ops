@@ -144,8 +144,8 @@ carriage return directly before a line feed, and a quote on a line of it that is
 not a comment. After it, they refuse:
 
 - a `DB_URL` that Postgres re-reads (a space, or a `%` not followed by two hex
-  digits), or whose last `port` query parameter is not all digits, whatever the
-  folder names;
+  digits), that is not a `postgresql://` or `postgres://` URL, or whose last
+  `port` query parameter is not all digits, whatever the folder names;
 - a run that would not reach the stack its folder names: the stack its
   `supabase/.env` names, or stack A when it names none or there is none;
 - a folder-root `.env` that holds the text `SUPABASE_URL` more than once, or
