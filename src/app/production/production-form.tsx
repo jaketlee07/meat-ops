@@ -11,15 +11,20 @@ import {
 } from "react";
 import { parseBatchForm, type BatchField, type BatchFields, type BatchInput } from "../../lib/batch-input";
 import { BATCH_SAVE_UNKNOWN } from "../../lib/failures";
+import type { Location } from "../../lib/home";
+import { LOCATION_FIELD } from "../../lib/location-input";
 import { saveBatch, type SaveState } from "./actions";
 import { CheckStep, type CheckedProduct } from "./check-step";
 import { FIELD_ORDER } from "./form-fields";
 import { ResultPanel } from "./result-panel";
 import { CONTROL, DATE_BOX, IconBox, LABEL, PAIR, PAIR_FIELD } from "../form-parts";
+import { LocationField, NO_LOCATION_YET } from "../location-field";
 
 interface Props {
   // The page's product list: the active finished products as of the latest server render.
   products: CheckedProduct[];
+  // Every location, by name. With none, the form has no Location field.
+  locations: Location[];
   // The product code in this render's URL (?product=), or "" when it has none.
   // It fills the product field on the first render.
   urlCode: string;
@@ -67,9 +72,11 @@ interface Check {
   fields: BatchFields;
   input: BatchInput;
   product: CheckedProduct;
+  // The Location select's value when the check opened, "" for "No location yet".
+  location: string;
 }
 
-export function ProductionForm({ products, urlCode, regionCode, region, reversedBatches }: Props) {
+export function ProductionForm({ products, locations, urlCode, regionCode, region, reversedBatches }: Props) {
   const router = useRouter();
   const [regionPending, startRegion] = useTransition();
 
@@ -82,6 +89,8 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
   const [notes, setNotes] = useState("");
   const [crewSize, setCrewSize] = useState("");
   const [crewHours, setCrewHours] = useState("");
+  // A location id, or "" for "No location yet".
+  const [location, setLocation] = useState("");
   const [today, setToday] = useState("");
 
   // What the form shows after its last Save or confirmation.
@@ -122,7 +131,7 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
     // The form passes, so its field errors no longer apply. The banner is its own state.
     setState((current) => (current.status === "invalid" ? IDLE : current));
     const product = list.get(parsed.value.productCode);
-    if (product) setCheck({ fields, input: parsed.value, product });
+    if (product) setCheck({ fields, input: parsed.value, product, location });
   }
 
   // Once the page has rendered again for a code missing from the old list, the
@@ -176,6 +185,7 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
     setSaving(true);
     const formData = new FormData();
     for (const [name, value] of Object.entries(check.fields)) formData.set(name, value);
+    if (check.location !== "") formData.set(LOCATION_FIELD, check.location);
     let next: SaveState;
     try {
       next = await saveBatch(formData);
@@ -204,6 +214,7 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
       setNotes("");
       setCrewSize("");
       setCrewHours("");
+      setLocation("");
       headingRef.current?.focus();
     } else if (state.status === "refused") {
       messageRef.current?.focus();
@@ -415,6 +426,10 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
           </div>
         </div>
 
+        {locations.length > 0 && (
+          <LocationField id="location" value={location} onChange={setLocation} locations={locations} />
+        )}
+
         {/* The live region is in the page before it has text, so the refusal is announced. */}
         <div
           id="batch-message"
@@ -444,6 +459,13 @@ export function ProductionForm({ products, urlCode, regionCode, region, reversed
         <CheckStep
           input={check.input}
           product={check.product}
+          location={
+            locations.length === 0
+              ? null
+              : check.location === ""
+                ? NO_LOCATION_YET
+                : (locations.find((known) => known.id === check.location)?.name ?? check.location)
+          }
           saving={saving}
           onClose={closeCheck}
           onConfirm={confirm}

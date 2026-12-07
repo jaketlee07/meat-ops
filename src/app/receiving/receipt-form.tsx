@@ -12,12 +12,14 @@ import {
   type ReactNode,
 } from "react";
 import { SAVE_UNKNOWN } from "../../lib/failures";
+import type { Location } from "../../lib/home";
 import { parseReceiptForm, type ReceiptField } from "../../lib/receipt-input";
 import type { Vendor } from "../../lib/receiving";
 import { saveReceipt, type SaveState } from "./actions";
 import { FIELD_ORDER, readFields, readRecheck, RECHECK_FIELD } from "./form-fields";
 import { ResultPanel } from "./result-panel";
 import { CONTROL, DATE_BOX, IconBox, LABEL, PAIR, PAIR_FIELD, SELECT_BOX } from "../form-parts";
+import { LocationField } from "../location-field";
 
 export interface ProductChoice {
   code: string;
@@ -28,6 +30,8 @@ export interface ProductChoice {
 interface Props {
   products: ProductChoice[];
   vendors: Vendor[];
+  // Every location, by name. With none, the form has no Location field.
+  locations: Location[];
   // The product code in this render's URL (?product=), or "" when it has none.
   // It fills the product field on the first render.
   urlCode: string;
@@ -70,7 +74,16 @@ function useSeen(lots: string[]): (lot: string) => boolean {
   return (lot) => lots.includes(lot) || seen.includes(lot);
 }
 
-export function ReceiptForm({ products, vendors, urlCode, regionCode, region, voidedLots, correctedLots }: Props) {
+export function ReceiptForm({
+  products,
+  vendors,
+  locations,
+  urlCode,
+  regionCode,
+  region,
+  voidedLots,
+  correctedLots,
+}: Props) {
   const router = useRouter();
   const [regionPending, startRegion] = useTransition();
 
@@ -88,6 +101,8 @@ export function ReceiptForm({ products, vendors, urlCode, regionCode, region, vo
   const [cost, setCost] = useState("");
   const [receivedDate, setReceivedDate] = useState("");
   const [notes, setNotes] = useState("");
+  // A location id, or "" for "No location yet".
+  const [location, setLocation] = useState("");
   const [today, setToday] = useState("");
 
   // The date field starts at today's date on the device, read after mount so the
@@ -158,6 +173,7 @@ export function ReceiptForm({ products, vendors, urlCode, regionCode, region, vo
       setWeight("");
       setCost("");
       setNotes("");
+      setLocation("");
       headingRef.current?.focus();
       // A code the list did not hold has no region yet. Once the save has
       // re-rendered the page with the code, the URL follows it, so the region
@@ -375,6 +391,10 @@ export function ReceiptForm({ products, vendors, urlCode, regionCode, region, vo
           />
           {fieldError("notes")}
         </div>
+
+        {locations.length > 0 && (
+          <LocationField id="location" value={location} onChange={setLocation} locations={locations} />
+        )}
 
         {/* The live region is in the page before it has text, so the refusal is announced. */}
         <div

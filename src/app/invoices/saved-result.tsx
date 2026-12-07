@@ -10,8 +10,8 @@ type Saved = Extract<SaveState, { status: "saved" }>;
 // reader announces it, and a save moves focus to it.
 export const savedSentence = (count: number) => (count === 1 ? "Saved 1 receipt." : `Saved ${count} receipts.`);
 
-// What a save made: each new lot, then each touched raw product's stock before
-// and after. It sits outside the status region, so only the sentence is announced. The section is the
+// What a save made: the one location every lot went to, when the save had one, then each new lot, then each
+// touched raw product's stock before and after. It sits outside the status region, so only the sentence is announced. The section is the
 // container named saved (`saved-pair` in globals.css): where it has room the lot cards and the tables each sit
 // two to a row. The list's items are exactly the lots; the tables sit outside it, each on its own card.
 const CARD = "min-w-0 rounded-card border border-card-border bg-surface p-4";
@@ -20,6 +20,11 @@ const PAIR = "grid grid-cols-1 items-start gap-4 saved-pair:grid-cols-2";
 export function SavedResult({ saved }: { saved: Saved }) {
   return (
     <section aria-label="Saved receipts" className="@container/saved space-y-4">
+      {saved.location !== undefined && (
+        <div className={`${CARD} [&>dl]:border-y-0`}>
+          <Facts rows={[["Location", saved.location]]} />
+        </div>
+      )}
       <ul className={PAIR}>
         {saved.lots.map((lot) => (
           <li key={lot.lotNumber} className={`${CARD} [&>dl]:border-t-0`}>

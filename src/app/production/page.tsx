@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getReversalPreview, listActiveFinishedProducts, listRecentBatches } from "../../lib/production";
+import { listLocations } from "../../lib/home";
 import { parseListSearch } from "../../lib/list-search";
 import { getStock } from "../../lib/receiving";
 import { isOperator } from "../../lib/rpc";
@@ -33,7 +34,11 @@ export default async function ProductionPage({
   // user who is not on the allowlist gets the not-allowed page.
   if (!(await isOperator(supabase))) return <NotAllowed />;
 
-  const [products, query] = await Promise.all([listActiveFinishedProducts(supabase), searchParams]);
+  const [products, locations, query] = await Promise.all([
+    listActiveFinishedProducts(supabase),
+    listLocations(supabase),
+    searchParams,
+  ]);
   const requested = typeof query.product === "string" ? query.product : "";
   const selected = products.find((product) => product.code === requested);
   const search = parseListSearch(query);
@@ -63,6 +68,7 @@ export default async function ProductionPage({
     <PageShell title="Production" current="production" fullWidth mainClassName={MAIN_GRID}>
       <ProductionForm
         products={products.map(({ code, description, shrinkPct }) => ({ code, description, shrinkPct }))}
+        locations={locations}
         urlCode={requested}
         regionCode={selected?.code ?? null}
         region={region}
