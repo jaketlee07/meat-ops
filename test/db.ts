@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import type { TypedClient } from "../src/lib/supabase.js";
 import { resolveStackEnv } from "./env.js";
-import { OPERATOR_EMAIL } from "./users.js";
+import { NON_OPERATOR_EMAIL, OPERATOR_EMAIL } from "./users.js";
 
 // Every name, price, and figure in this file is made up.
 //
@@ -46,7 +46,7 @@ truncate
   finished_goods, production_batch_lots, production_batches,
   lot_adjustments, receipt_corrections, lots, inventory_balances,
   product_fees, products, fee_types, vendors,
-  private.list_price_changes, alerts, alert_digests
+  private.list_price_changes, alerts, alert_digests, labor_rate
   restart identity cascade;
 
 insert into fee_types(code, name, kind, sort_order) values
@@ -141,6 +141,7 @@ export type OperationName =
   | "reverse_batch"
   | "set_target_margin"
   | "set_list_price"
+  | "set_labor_rate"
   | "price_what_if"
   | "create_import_draft"
   | "confirm_import_draft"
@@ -193,6 +194,9 @@ const PARAM_TYPES: Record<string, string> = {
   p_automatic: "boolean",
   p_paragraphs: "text[]",
   p_failure_kind: "text",
+  p_rate: "numeric",
+  p_crew_size: "numeric",
+  p_crew_hours: "numeric",
 };
 
 export const receiveCall = (
@@ -226,6 +230,17 @@ export const produceCall = (
     p_production_date: date,
   },
 });
+
+// The reference batch's call with a crew. An undefined size or hours leaves that
+// argument out, so the function's default applies.
+export const crewCall = (product: string, rawLbs: Arg, size?: Arg, hours?: Arg): OpCall => {
+  const call = produceCall(product, rawLbs);
+  if (size !== undefined) call.args.p_crew_size = size;
+  if (hours !== undefined) call.args.p_crew_hours = hours;
+  return call;
+};
+
+export const setLaborRateCall = (rate: Arg): OpCall => ({ fn: "set_labor_rate", args: { p_rate: rate } });
 
 export const saleCall = (product: string, lbs: Arg, price: Arg, date = "2026-05-21"): OpCall => ({
   fn: "record_sale",
@@ -282,6 +297,8 @@ export function sqlOf(call: OpCall): SqlCall {
 export interface CallOutcome {
   ok: boolean;
   error?: string;
+  // The SQLSTATE of a refused call through pg, such as "42501".
+  code?: string;
   rows?: Record<string, unknown>[];
   // Race harness only, on the second call: the locks it was waiting on, as
   // "locktype:relation" (for example "tuple:products").
@@ -376,8 +393,19 @@ interface Session {
   pid: number;
 }
 
-async function openOperatorSession(): Promise<Session> {
-  const claims = JSON.stringify({ role: "authenticated", sub: await getOperatorId() });
+let nonOperatorIdCache: string | undefined;
+
+async function getNonOperatorId(): Promise<string> {
+  if (nonOperatorIdCache) return nonOperatorIdCache;
+  const { rows } = await pool.query("select id from auth.users where email = $1", [NON_OPERATOR_EMAIL]);
+  if (!rows[0]) throw new Error("non-operator user missing; global setup should have created it");
+  nonOperatorIdCache = String(rows[0].id);
+  return nonOperatorIdCache;
+}
+
+// A session that takes `sub`'s JWT claims, the operator's unless another user is named.
+async function openOperatorSession(sub?: string): Promise<Session> {
+  const claims = JSON.stringify({ role: "authenticated", sub: sub ?? (await getOperatorId()) });
   const client = await pool.connect();
   // A backend ended on purpose (see closeSession) must not crash the run.
   if (!quietClients.has(client)) {
@@ -402,7 +430,11 @@ async function run(session: Session, call: OpCall): Promise<CallOutcome> {
     const { rows } = await session.client.query(sql.text, sql.values);
     return { ok: true, rows };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      code: (err as { code?: string }).code,
+    };
   }
 }
 
@@ -410,6 +442,23 @@ async function run(session: Session, call: OpCall): Promise<CallOutcome> {
 // because JSON cannot carry it.
 export async function callAsOperator(call: OpCall): Promise<CallOutcome> {
   return inOperatorTransaction(async (run1) => run1(call));
+}
+
+// One call in its own transaction as the signed-in non-operator, through pg so
+// NaN can be sent. It commits like callAsOperator, so a call the caller check
+// failed to refuse would show in the tables.
+export async function callAsNonOperator(call: OpCall): Promise<CallOutcome> {
+  const session = await openOperatorSession(await getNonOperatorId());
+  try {
+    const outcome = await run(session, call);
+    await session.client.query("commit");
+    return outcome;
+  } catch (err) {
+    await session.client.query("rollback").catch(() => undefined);
+    throw err;
+  } finally {
+    session.client.release();
+  }
 }
 
 // Several calls in one transaction as the operator (same-transaction ordering

@@ -1203,6 +1203,8 @@ test.describe("Row actions on found rows", () => {
         "Raw lbs in: 10 lbs",
         "Finished lbs out: 7.7 lbs",
         expect.stringMatching(/^Cost per finished lb: \$\d+\.\d{4}\/lb$/),
+        "Crew: Not entered",
+        "Crew labor: Per-lb fees used, no crew entered",
       ]);
       expect(recorded.open.controls).toEqual([expect.stringMatching(new RegExp(`^button "Reverse batch ${oldest}": Reverse `))]);
       expect(recorded.closed.lines).toEqual(["Reversed", "entered twice"]);

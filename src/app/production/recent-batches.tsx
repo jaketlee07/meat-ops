@@ -5,6 +5,7 @@ import { Facts } from "../facts";
 import { ListEnd, SearchForm } from "../list-search";
 import { REASON_LINE, StatusTag } from "../status-tag";
 import { reverseBatch } from "./actions";
+import { crewLaborText, crewText } from "./crew-text";
 import { ReverseControl, type Preview } from "./reverse-control";
 
 const HEADING_ID = "recent-batches-heading";
@@ -32,6 +33,19 @@ const FIGURE_CELLS = [
   "batch-table:[&>dl>div:nth-child(-n+2)>dd]:text-left batch-table:[&>dl>div:first-child>dd]:break-normal",
 ].join(" ");
 const COLUMN_NAMES = ["Batch number", "Production date", "Raw lbs in", "Finished lbs out", "Cost per finished lb"];
+// The crew line: a wrapper around its own list, so the batch's `:scope > dl` stays its five figures. As a card,
+// its two pairs carry on the figures' ruled list, and a value that does not fit beside its label drops under it,
+// left-aligned and as wide as the row, so a long crew labor ($648,688.3247/lb at $999.99/hr) wraps only between
+// words. Where the section is a table it is a line of its own across the batch, below the figures, with its labels
+// shown, since the header names no column for it.
+const CREW_LINE = [
+  "-mt-2.5 [&>dl]:border-t-0",
+  "[&>dl>div]:flex-wrap [&>dl>div]:gap-y-0.5 [&>dl>div>dt]:grow [&>dl>div>dt]:basis-auto [&>dl>div>dd]:max-w-full [&>dl>div>dd]:text-left",
+  "batch-table:col-span-full batch-table:mt-0 batch-table:pb-1.5",
+  "batch-table:[&>dl]:flex batch-table:[&>dl]:flex-wrap batch-table:[&>dl]:gap-x-6 batch-table:[&>dl]:border-y-0",
+  "batch-table:[&>dl>div]:min-w-0 batch-table:[&>dl>div]:justify-start batch-table:[&>dl>div]:gap-2 batch-table:[&>dl>div]:border-0 batch-table:[&>dl>div]:py-0 batch-table:[&>dl>div]:text-sm",
+  "batch-table:[&>dl>div>dt]:flex-none batch-table:[&>dl>div>dt]:grow-0 batch-table:[&>dl>div>dd]:min-w-0 batch-table:[&>dl>div>dd]:max-w-none batch-table:[&>dl>div>dd]:shrink batch-table:[&>dl>div>dd]:text-left batch-table:[&>dl>div>dd]:font-normal",
+].join(" ");
 // The reversed line, the Reverse button, and the messages sit in the last column, on the batch's first line.
 const ACTIONS = "batch-table:col-start-6 batch-table:row-start-1 batch-table:justify-end";
 // While a refusal or the "Batch reversed" panel has text, the actions area takes a row of its own across
@@ -104,6 +118,14 @@ export function RecentBatches({
                       ["Cost per finished lb", formatCostPerLb(batch.costPerFinishedLb)],
                     ]}
                   />
+                  <div className={CREW_LINE}>
+                    <Facts
+                      rows={[
+                        ["Crew", crewText(batch.crewSize, batch.crewHours)],
+                        ["Crew labor", crewLaborText(batch)],
+                      ]}
+                    />
+                  </div>
                   <div className={`flex flex-wrap items-start gap-x-2 ${ACTIONS} ${MESSAGE_ROW}`}>
                     {batch.reversedAt !== null && (
                       <p className="flex">

@@ -62,6 +62,7 @@ key. Money is stored as exact decimals, never floating point. Weights are in pou
 - products: id, code (unique, the owner's own code), description, brand, species, kind (one of: raw, finished), pack_style, lbs_per_pack, raw_product_id (fk products, set only on finished products, the raw input it is made from), shrink_pct (set only on finished products, fraction between 0 and 1), target_margin_pct (finished only, optional, a fraction from 0 up to but not including 1: the share of the selling price the owner wants as margin; with a target the suggested price is cost per lb divided by one minus the target, rounded up to the cent, and the margin fees stop counting for that product; with no target the product keeps the sheet price), list_price_per_lb (finished only, optional, the price the owner charges, in dollars and cents; it changes only when the owner sets it), active, created_at
 - fee_types: id, code, name, kind (one of: processing, margin), sort_order
 - product_fees: product_id (fk products), fee_type_id (fk fee_types), amount_per_lb. Composite key of the two ids. Holds the per-lb processing fees for each finished product.
+- labor_rate: id (always true, so the table holds at most one row), rate_per_hour (dollars per hour, above 0 and below 1,000, 2 decimals), updated_at. The one labor rate a batch saved with a crew is costed at. It changes only through set_labor_rate; operators and service_role read it, and nothing else writes it.
 
 Note on the finished-product recipe: for the MVP each finished product is made from
 exactly one raw product (a one-to-one recipe via raw_product_id). Multi-ingredient
@@ -79,15 +80,15 @@ processing fees (cutting, freezing, overhead, and so on) remain per-lb.
 
 ### Production
 
-- production_batches: id, batch_number (unique), finished_product_id (fk products), production_date, raw_lbs_in, shrink_pct_used, finished_lbs_out, raw_cost_total, cost_per_finished_lb, notes, created_at, stock_seq (the stock-change order number, from the sequence private.stock_change_seq that lot_adjustments shares, taken while the operation holds the raw product's stock row), reversed_at and reversal_reason (both set or both empty; a reversed batch stays in the table). A lot's used lbs count only batches that are not reversed.
+- production_batches: id, batch_number (unique), finished_product_id (fk products), production_date, raw_lbs_in, shrink_pct_used, finished_lbs_out, raw_cost_total, cost_per_finished_lb, notes, created_at, stock_seq (the stock-change order number, from the sequence private.stock_change_seq that lot_adjustments shares, taken while the operation holds the raw product's stock row), reversed_at and reversal_reason (both set or both empty; a reversed batch stays in the table), crew_size and crew_hours (the crew that worked the batch, both set or both empty; a whole number from 1 to 999 people and hours above 0 and below 1,000), and labor_rate_per_hour and labor_per_finished_lb (the labor rate the batch was costed with and its crew labor per finished lb, both set only when a crew was given and a rate was set at the save; a later rate change does not touch them). A lot's used lbs count only batches that are not reversed.
 - production_batch_lots: id, batch_id (fk production_batches), lot_id (fk lots), lbs_consumed, lot_unit_cost (the lot's current cost; it follows a receipt correction). Records which raw lots fed a batch. This is the trace link and the specific-identification cost.
-- finished_goods: id, batch_id (fk production_batches), finished_product_id (fk products), lbs_produced, lbs_remaining, cost_per_lb (production cost, raw plus processing), produced_date, produced_seq (insertion order, breaks ties between lots with the same produced_date). Each batch yields one finished lot.
+- finished_goods: id, batch_id (fk production_batches), finished_product_id (fk products), lbs_produced, lbs_remaining, cost_per_lb (production cost, raw plus processing, with crew labor in place of the labor fee for a batch costed with crew labor), produced_date, produced_seq (insertion order, breaks ties between lots with the same produced_date). Each batch yields one finished lot.
 
 ### Sales
 
 - customers: id, name, notes, created_at
 - sales: id, sale_number (unique), customer_id (fk customers, optional), sale_date, created_at, voided_at and void_reason (both set or both empty)
-- sale_items: id, sale_id (fk sales), finished_goods_id (fk finished_goods, the exact finished lot sold), lbs_sold, price_per_lb, cost_per_lb (its finished lot's cost; it follows a receipt correction). The link to a finished lot is what makes every sale traceable.
+- sale_items: id, sale_id (fk sales), finished_goods_id (fk finished_goods, the exact finished lot sold), lbs_sold, price_per_lb, cost_per_lb (its finished lot's cost, crew labor included; it follows a receipt correction). The link to a finished lot is what makes every sale traceable.
 
 ### Corrections
 
@@ -144,7 +145,7 @@ new lot records the average from just before it arrived (its prior_avg_cost).
 ### Produce a batch
 
 Input: finished product, raw lbs to consume, optional measured finished lbs out,
-production date.
+production date, and an optional crew: crew size and crew hours, both or neither.
 Behavior: consumes raw lots oldest-first (FIFO), records exactly which lots and how
 many lbs from each, applies shrink to compute finished lbs out (raw lbs times one
 minus shrink, unless a measured yield is given), sums the true cost of the lots
@@ -152,6 +153,12 @@ consumed, and produces finished goods costed at that raw cost plus per-lb proces
 fees, divided across the finished weight. Guarantees: batch cost uses the actual
 lots consumed (specific identification), not the moving average; shrink is baked into
 cost by dividing true raw cost by the smaller finished weight.
+With a crew and a labor rate set, the batch is costed with crew labor: crew size times
+crew hours times the rate, divided by finished lbs out and rounded to 4 decimals, takes
+the place of the product's labor fee for that batch, and is added after the raw cost and
+the other fees are rounded. The batch keeps the crew, the rate, and its crew labor. With
+no crew, or no rate set, the batch is costed as above with all its processing fees; a
+crew given with no rate is kept with no rate and no crew labor.
 
 ### Record a sale
 
@@ -197,7 +204,7 @@ its lot number, vendor, and received date never change. The weight change moves 
 remaining lbs by the same amount. A cost change restates every batch made from the lot,
 keeping the processing fees the batch was costed with: the batch's raw cost total and cost
 per finished lb, its finished lot's cost, and the cost on each sale line from that finished
-lot. The product's average moves to the stock-on-hand average at current cost, and at
+lot. A batch costed with crew labor keeps its crew labor beside its other fees. The product's average moves to the stock-on-hand average at current cost, and at
 0 lbs on hand it is recomputed as the zero-stock average that docs/costing.md gives. It is refused on a void lot, when neither the cost nor the
 weight changes, when the new weight is below what production used and adjustments
 removed, and for a bad cost, weight, or reason. A correction is undone by correcting back.

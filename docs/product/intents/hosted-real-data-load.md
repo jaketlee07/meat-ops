@@ -17,6 +17,7 @@ The hosted project holds the business's real catalog, the app reads it there, an
 - The app stays on the local stack until this work points `.env`'s `SUPABASE_URL` and `SUPABASE_ANON_KEY` at the hosted project.
 - Each load is a hosted write and needs the developer's approval (`AGENTS.md` hard rule 7).
 - The seed-data-privacy spec left when and how real data reaches the hosted project to the hosted rollout, which shipped without loading any; this intent now owns it.
+- When real fee types are loaded, the real labor fee must use the fee type code `labor`, or crew labor counts beside it twice (see [`labor-cost-per-batch`](../../specs/labor-cost-per-batch/spec.md)).
 
 ## Owner
 

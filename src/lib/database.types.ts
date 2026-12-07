@@ -478,6 +478,24 @@ export type Database = {
           },
         ]
       }
+      labor_rate: {
+        Row: {
+          id: boolean
+          rate_per_hour: number
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          rate_per_hour: number
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          rate_per_hour?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       lot_adjustments: {
         Row: {
           adjusted_at: string
@@ -730,9 +748,13 @@ export type Database = {
           batch_number: string
           cost_per_finished_lb: number
           created_at: string
+          crew_hours: number | null
+          crew_size: number | null
           finished_lbs_out: number
           finished_product_id: string
           id: string
+          labor_per_finished_lb: number | null
+          labor_rate_per_hour: number | null
           notes: string | null
           production_date: string
           raw_cost_total: number
@@ -746,9 +768,13 @@ export type Database = {
           batch_number: string
           cost_per_finished_lb: number
           created_at?: string
+          crew_hours?: number | null
+          crew_size?: number | null
           finished_lbs_out: number
           finished_product_id: string
           id?: string
+          labor_per_finished_lb?: number | null
+          labor_rate_per_hour?: number | null
           notes?: string | null
           production_date?: string
           raw_cost_total: number
@@ -762,9 +788,13 @@ export type Database = {
           batch_number?: string
           cost_per_finished_lb?: number
           created_at?: string
+          crew_hours?: number | null
+          crew_size?: number | null
           finished_lbs_out?: number
           finished_product_id?: string
           id?: string
+          labor_per_finished_lb?: number | null
+          labor_rate_per_hour?: number | null
           notes?: string | null
           production_date?: string
           raw_cost_total?: number
@@ -1519,6 +1549,8 @@ export type Database = {
       produce_batch: {
         Args: {
           p_batch_number?: string
+          p_crew_hours?: number
+          p_crew_size?: number
           p_finished_lbs_out?: number
           p_finished_product_id: string
           p_notes?: string
@@ -1529,9 +1561,13 @@ export type Database = {
           batch_number: string
           cost_per_finished_lb: number
           created_at: string
+          crew_hours: number | null
+          crew_size: number | null
           finished_lbs_out: number
           finished_product_id: string
           id: string
+          labor_per_finished_lb: number | null
+          labor_rate_per_hour: number | null
           notes: string | null
           production_date: string
           raw_cost_total: number
@@ -1623,9 +1659,13 @@ export type Database = {
           batch_number: string
           cost_per_finished_lb: number
           created_at: string
+          crew_hours: number | null
+          crew_size: number | null
           finished_lbs_out: number
           finished_product_id: string
           id: string
+          labor_per_finished_lb: number | null
+          labor_rate_per_hour: number | null
           notes: string | null
           production_date: string
           raw_cost_total: number
@@ -1638,6 +1678,20 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "production_batches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_labor_rate: {
+        Args: { p_rate: number }
+        Returns: {
+          id: boolean
+          rate_per_hour: number
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "labor_rate"
           isOneToOne: true
           isSetofReturn: false
         }

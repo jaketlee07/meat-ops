@@ -61,6 +61,9 @@ export interface ProduceBatchInput {
   productionDate?: string;
   batchNumber?: string;
   notes?: string;
+  // The crew that worked the batch; both or neither.
+  crewSize?: number;
+  crewHours?: number;
 }
 
 export async function produceBatch(
@@ -74,6 +77,8 @@ export async function produceBatch(
     p_production_date: input.productionDate,
     p_batch_number: input.batchNumber,
     p_notes: input.notes,
+    p_crew_size: input.crewSize,
+    p_crew_hours: input.crewHours,
   });
   if (error) throw rpcError("produceBatch", error);
   return data as ProductionBatch;
@@ -198,6 +203,14 @@ export async function setListPrice(
   });
   if (error) throw rpcError("setListPrice", error);
   return data as Product;
+}
+
+export type LaborRate = Functions["set_labor_rate"]["Returns"];
+
+export async function setLaborRate(client: TypedClient, ratePerHour: number): Promise<LaborRate> {
+  const { data, error } = await client.rpc("set_labor_rate", { p_rate: ratePerHour });
+  if (error) throw rpcError("setLaborRate", error);
+  return data as LaborRate;
 }
 
 export type Alert = Functions["dismiss_alert"]["Returns"];

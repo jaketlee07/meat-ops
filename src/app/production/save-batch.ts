@@ -9,12 +9,13 @@ import {
   NOT_SAVED_BATCH,
   type FailureStage,
 } from "../../lib/failures";
-import type { FinishedLot, FinishedProduct, LotUsed } from "../../lib/production";
+import type { BatchCrew, FinishedLot, FinishedProduct, LotUsed } from "../../lib/production";
 import type { ProductStock } from "../../lib/receiving";
 import type { ProductionBatch } from "../../lib/rpc";
 import { stockView, type StockView } from "../stock-view";
 
-export interface SavedBatch {
+// The crew columns are the ones the write returned, so the panel shows what was stored.
+export interface SavedBatch extends BatchCrew {
   batchNumber: string;
   productionDate: string;
   rawLbsIn: number;
@@ -116,6 +117,10 @@ export async function decideSave<C>(fields: BatchFields, deps: SaveDeps<C>): Pro
     productCode: before.product.code,
     productDescription: before.product.description,
     finishedLbsGiven: before.input.finishedLbs !== undefined,
+    crewSize: batch.crew_size,
+    crewHours: batch.crew_hours,
+    laborRatePerHour: batch.labor_rate_per_hour,
+    laborPerFinishedLb: batch.labor_per_finished_lb,
   };
 
   // The batch is written. If a read fails, say so rather than throw: an error

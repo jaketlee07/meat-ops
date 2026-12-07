@@ -9,12 +9,22 @@ import {
   RAW_TOM_ID,
   VENDOR_ID,
   assertLedgerInvariants,
+  callAsOperator,
   closePool,
+  correctCall,
+  crewCall,
   getFinishedGoods,
   getInventoryBalance,
   getLots,
+  idOf,
+  query,
+  receiveCall,
   resetTestData,
+  saleCall,
+  setLaborRateCall,
   sumRemainingLots,
+  type Arg,
+  type OpCall,
 } from "./db.js";
 
 // The seven golden invariants from docs/costing.md. Each test builds its exact
@@ -243,5 +253,202 @@ describe("Costing golden invariants", () => {
     expect(trace.some((r) => r.sale_number === sale.sale_number)).toBe(true);
     expect(trace.some((r) => r.raw_lot !== null && r.vendor === "Reyes Meats")).toBe(true);
     await assertConservation();
+  });
+});
+
+// ---- Crew labor (docs/specs/labor-cost-per-batch) ----
+//
+// The reference batch: 2,000 raw lbs of 502 from one 5,000-lb RAW-TOM lot, which
+// makes 1,540 finished lbs. Every rate and crew is made up. The operations run
+// through pg as the operator; the `labor` fee is master data written through pg.
+// Figures are read back as text, so none goes through JavaScript arithmetic.
+
+async function run(call: OpCall): Promise<string> {
+  const outcome = await callAsOperator(call);
+  expect(outcome.ok, `${call.fn}: ${outcome.error}`).toBe(true);
+  return idOf(outcome);
+}
+
+const receiveTom = (cost: number) => run(receiveCall(RAW_TOM_ID, VENDOR_ID, 5000, cost));
+const referenceBatch = (size?: Arg, hours?: Arg) => run(crewCall(PROD_502_ID, 2000, size, hours));
+const sell300 = () => run(saleCall(PROD_502_ID, 300, 5));
+
+async function giveLaborFee(amount: string): Promise<void> {
+  await query(
+    `insert into product_fees(product_id, fee_type_id, amount_per_lb)
+     select $1, id, $2::numeric from fee_types where code = 'labor'`,
+    [PROD_502_ID, amount],
+  );
+}
+
+interface BatchFigures {
+  crew_size: number | null;
+  crew_hours: string | null;
+  labor_rate: string | null;
+  labor_per_lb: string | null;
+  cost: string;
+  finished_cost: string;
+}
+
+async function figures(batchId: string): Promise<BatchFigures> {
+  const [row] = await query<BatchFigures>(
+    `select b.crew_size, b.crew_hours::text, b.labor_rate_per_hour::text as labor_rate,
+            b.labor_per_finished_lb::text as labor_per_lb, b.cost_per_finished_lb::text as cost,
+            fg.cost_per_lb::text as finished_cost
+     from production_batches b join finished_goods fg on fg.batch_id = b.id
+     where b.id = $1`,
+    [batchId],
+  );
+  return row!;
+}
+
+async function saleLineCosts(saleId: string): Promise<string[]> {
+  const rows = await query<{ cost: string }>(
+    "select cost_per_lb::text as cost from sale_items where sale_id = $1 order by id",
+    [saleId],
+  );
+  return rows.map((r) => r.cost);
+}
+
+const NO_CREW = { crew_size: null, crew_hours: null, labor_rate: null, labor_per_lb: null };
+
+describe("Crew labor", () => {
+  it("AC-0001: a batch saved with no crew stores no crew and costs 2.6318, with no rate set and with a rate of 20.00", async () => {
+    await receiveTom(1.68);
+    const before = await referenceBatch();
+    expect(await figures(before)).toEqual({ ...NO_CREW, cost: "2.6318", finished_cost: "2.6318" });
+    await run(setLaborRateCall(20));
+    const after = await referenceBatch();
+    expect(await figures(after)).toEqual({ ...NO_CREW, cost: "2.6318", finished_cost: "2.6318" });
+  });
+
+  it("AC-0002: with a rate of 20.00, a crew of 4 for 7.7 hours stores its crew, the rate, and 0.4000, and costs 3.0318", async () => {
+    await receiveTom(1.68);
+    await run(setLaborRateCall(20));
+    const batch = await referenceBatch(4, 7.7);
+    expect(await figures(batch)).toEqual({
+      crew_size: 4,
+      crew_hours: "7.70",
+      labor_rate: "20.00",
+      labor_per_lb: "0.4000",
+      cost: "3.0318",
+      finished_cost: "3.0318",
+    });
+  });
+
+  it("AC-0003: crew labor replaces a 0.10 labor fee for that batch only: 3.0318 with a crew, 2.7318 without", async () => {
+    await giveLaborFee("0.10");
+    await receiveTom(1.68);
+    await run(setLaborRateCall(20));
+    const crewed = await referenceBatch(4, 7.7);
+    expect((await figures(crewed)).cost).toBe("3.0318");
+    const uncrewed = await referenceBatch();
+    expect((await figures(uncrewed)).cost).toBe("2.7318");
+  });
+
+  it("AC-0004: crew labor is rounded on its own and added after: a lot at 1.80 with a crew of 3 for 6.5 hours at 18.50 costs 3.0220, not 3.0219", async () => {
+    await receiveTom(1.8);
+    await run(setLaborRateCall(18.5));
+    const batch = await referenceBatch(3, 6.5);
+    expect(await figures(batch)).toEqual({
+      crew_size: 3,
+      crew_hours: "6.50",
+      labor_rate: "18.50",
+      labor_per_lb: "0.2343",
+      cost: "3.0220",
+      finished_cost: "3.0220",
+    });
+  });
+
+  it("AC-0005: with no rate set, a crew is kept and the batch costs 2.7318 with its 0.10 labor fee", async () => {
+    await giveLaborFee("0.10");
+    await receiveTom(1.68);
+    const batch = await referenceBatch(4, 7.7);
+    expect(await figures(batch)).toEqual({
+      crew_size: 4,
+      crew_hours: "7.70",
+      labor_rate: null,
+      labor_per_lb: null,
+      cost: "2.7318",
+      finished_cost: "2.7318",
+    });
+  });
+
+  it("AC-0006: a batch keeps its rate when the rate changes to 25.00, and the next crew batch takes 25.00 and 0.5000", async () => {
+    await receiveTom(1.68);
+    await run(setLaborRateCall(20));
+    const first = await referenceBatch(4, 7.7);
+    const sale = await sell300();
+    const kept = await figures(first);
+    expect(kept.cost).toBe("3.0318");
+    expect(await saleLineCosts(sale)).toEqual(["3.0318"]);
+    await run(setLaborRateCall(25));
+    expect(await figures(first)).toEqual(kept);
+    expect(await saleLineCosts(sale)).toEqual(["3.0318"]);
+    const second = await referenceBatch(4, 7.7);
+    const next = await figures(second);
+    expect(next.labor_rate).toBe("25.00");
+    expect(next.labor_per_lb).toBe("0.5000");
+  });
+
+  it("AC-0037: setting the first rate re-costs no batch: a crew batch saved with no rate stays at 2.7318 with no rate", async () => {
+    await giveLaborFee("0.10");
+    await receiveTom(1.68);
+    const batch = await referenceBatch(4, 7.7);
+    const sale = await sell300();
+    await run(setLaborRateCall(20));
+    expect(await figures(batch)).toEqual({
+      crew_size: 4,
+      crew_hours: "7.70",
+      labor_rate: null,
+      labor_per_lb: null,
+      cost: "2.7318",
+      finished_cost: "2.7318",
+    });
+    expect(await saleLineCosts(sale)).toEqual(["2.7318"]);
+  });
+
+  it("AC-0007: correcting the lot from 1.68 to 1.80 restates a 2.8661 crew batch, its finished lot, and its sale line to 3.0220, keeping 18.50 and 0.2343", async () => {
+    const lot = await receiveTom(1.68);
+    await run(setLaborRateCall(18.5));
+    const batch = await referenceBatch(3, 6.5);
+    expect((await figures(batch)).cost).toBe("2.8661");
+    const sale = await sell300();
+    await run(correctCall(lot, 1.8, 5000));
+    expect(await figures(batch)).toEqual({
+      crew_size: 3,
+      crew_hours: "6.50",
+      labor_rate: "18.50",
+      labor_per_lb: "0.2343",
+      cost: "3.0220",
+      finished_cost: "3.0220",
+    });
+    expect(await saleLineCosts(sale)).toEqual(["3.0220"]);
+  });
+
+  it("AC-0009: crew labor changes no suggested price: the pricing row and the what-if rows match a run with no crew and no rate", async () => {
+    async function pricingAfter(withCrew: boolean): Promise<unknown> {
+      await resetTestData();
+      await giveLaborFee("0.10");
+      await receiveTom(1.68);
+      if (withCrew) {
+        await run(setLaborRateCall(20));
+        await referenceBatch(4, 7.7);
+      } else {
+        await referenceBatch();
+      }
+      const pricing = await query("select to_jsonb(v) as row from v_product_pricing v where product_id = $1", [
+        PROD_502_ID,
+      ]);
+      const whatIf = await callAsOperator({
+        fn: "price_what_if",
+        args: { p_raw_product_id: RAW_TOM_ID, p_raw_cost_per_lb: 2 },
+      });
+      expect(whatIf.ok, whatIf.error).toBe(true);
+      return { pricing, whatIf: whatIf.rows };
+    }
+    const withCrew = await pricingAfter(true);
+    const withoutCrew = await pricingAfter(false);
+    expect(withCrew).toEqual(withoutCrew);
   });
 });

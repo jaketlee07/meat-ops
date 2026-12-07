@@ -4,13 +4,13 @@ This is the source of truth for the costing math. The tests in
 `test/costing.test.ts`, `test/engine.test.ts`, `test/corrections.test.ts`,
 `test/pricing.test.ts`, `test/receipt-corrections.test.ts`,
 `test/batch-reversal.test.ts`, `test/zero-stock.test.ts`,
-`test/alerts-corrections.test.ts`, and `test/home-figures.test.ts` encode every costing number below. The rules and reads around them are in
+`test/alerts-corrections.test.ts`, `test/home-figures.test.ts`, and `test/crew-labor.test.ts` encode every costing number below. The rules and reads around them are in
 `test/correction-rules.test.ts`, `test/corrections-data.test.ts`, and
 `test/save-correction.test.ts`, and the two pages' end-to-end checks are in
 `test/e2e/correct.spec.ts` and `test/e2e/reverse.spec.ts`. The display formats
 in the Rounding note are asserted by `test/format.test.ts`,
 `test/production-rules.test.ts`, and `test/pricing-rules.test.ts`, and its
-missing-value texts by `test/e2e/receiving.spec.ts`, `test/e2e/production.spec.ts`, `test/e2e/pricing.spec.ts`, `test/e2e/sales.spec.ts`, `test/e2e/trace.spec.ts`, and `test/e2e/home.spec.ts`. If a change turns any of these red, the change is
+missing-value texts by `test/e2e/receiving.spec.ts`, `test/e2e/production.spec.ts`, `test/e2e/production-crew.spec.ts`, `test/e2e/pricing.spec.ts`, `test/e2e/labor-rate.spec.ts`, `test/e2e/sales.spec.ts`, `test/e2e/trace.spec.ts`, and `test/e2e/home.spec.ts`. If a change turns any of these red, the change is
 wrong, not the test.
 
 The math lives only in Postgres: the functions `receive_lot`, `produce_batch`,
@@ -35,11 +35,74 @@ Processing fees are costs (cutting, defrosting, process, direct material, labor,
 freezing, seasoning, overhead). Margin fees (profit, broker commission) count
 only for a product with no target margin. They are separated by fee_types.kind.
 
+A batch saved with a crew while a labor rate is set is costed with crew labor in
+place of the product's `labor` fee (the processing fee whose `fee_types.code` is
+`labor`), for that batch only:
+
+```
+crew_labor_per_lb = round(crew_size * crew_hours * rate_per_hour / finished_lbs_out, 4)
+cost_per_lb       = round(raw_cost_total / finished_lbs_out + sum(processing fees other than labor), 4)
+                    + crew_labor_per_lb
+```
+
+The suggested and target prices still read each product's fees, so crew labor
+changes no price. The crew labor section below gives the rest.
+
 ## Reference product: Smoked Turkey Drums Tom (code 502)
 
 - Raw input: Turkey Drums TOM, shrink 23 percent (0.2300)
 - Processing fees per lb: direct material 0.05, freezing 0.03, overhead 0.37 (total 0.45)
 - Margin fees per lb: profit 0.05
+
+## Crew labor
+
+A batch may be saved with the crew that worked it: a crew size (a whole number
+from 1 to 999) and crew hours (above 0 and below 1,000, at most 2 decimals), both
+or neither. The labor rate is one rate per hour, above 0 and below 1,000 with at
+most 2 decimals, set in the Labor rate section of `/pricing`. It lives in the
+one-row table `labor_rate` and changes only through `set_labor_rate`.
+
+- With a crew and a rate set when the batch is saved, the batch is costed with
+  crew labor, by the rule in the cost build-up above, and stores its crew, the
+  rate, and its crew labor per finished lb.
+- With no crew, the batch is costed with all its processing fees, as before.
+- With a crew and no rate set, the batch keeps its crew and is costed with all
+  its processing fees, with no rate and no crew labor.
+- A batch keeps the rate it was costed with. A later rate change, the first rate
+  included, re-costs no batch, finished lot, or sale line.
+- Crew labor is rounded on its own and added after the rest is rounded. A receipt
+  correction recovers a batch's fee as used as its cost per finished lb minus its
+  raw cost per finished lb, so it recovers the other fees plus crew labor exactly,
+  and a corrected batch keeps its crew labor and its rate.
+
+The figures use made-up rates. The reference batch is 2,000 raw lbs of 502 from
+one 5,000-lb RAW-TOM lot, making 1,540 finished lbs; at 1.68 with no crew it costs
+2.6318.
+
+- Rate 20.00, a crew of 4 for 7.7 hours: crew labor 0.4000 (4 x 7.7 x 20 / 1,540),
+  and the batch costs 3.0318.
+- 502 with a `labor` fee of 0.10 and rate 20.00: the crew batch costs 3.0318, the
+  fee left out; a batch with no crew costs 2.7318, the fee kept.
+- A lot at 1.80, rate 18.50, a crew of 3 for 6.5 hours: crew labor 0.2343, and the
+  batch costs 2.7877 + 0.2343 = 3.0220. Adding the unrounded crew labor before
+  rounding would give 3.0219.
+- 502 with a `labor` fee of 0.10 and no rate set, a crew of 4 for 7.7 hours: the
+  crew is kept with no rate and no crew labor, and the batch costs 2.7318.
+- The rate then set to 25.00: the 3.0318 batch, its finished lot, and its sale line
+  stay at 3.0318 and the batch keeps 20.00 and 0.4000; the next crew of 4 for 7.7
+  hours takes 25.00 and 0.5000. Setting the first rate leaves the 2.7318 batch
+  with no rate.
+- A lot at 1.68, rate 18.50, a crew of 3 for 6.5 hours: the batch costs 2.8661.
+  Correcting the lot to 1.80 restates the batch, its finished lot, and its sale
+  line to 3.0220, and the batch keeps 18.50 and 0.2343.
+
+**Fixing a wrong crew or rate.** A batch's crew and rate never change once saved.
+A wrong crew is fixed only by reversing the batch and saving it again. A labor
+rate typed wrong is fixed only by setting the right rate, then reversing each
+batch it costed and saving it again. Each reversal voids every sale made from
+that batch. The coordinating session (meat-ops-69) accepted the wrong-crew case
+on the owner's delegation on 2026-12-06, and the wrong-rate case was accepted
+with the labor-cost-per-batch spec's approval on 2026-12-06.
 
 ## Target margin and list price
 
@@ -427,6 +490,7 @@ through the same formats:
 | --- | --- | --- |
 | Weight | thousands separators, 0 to 3 decimals with trailing zeros dropped, then " lbs" | 5000 → 5,000 lbs; 32.5 → 32.5 lbs; 1234.5678 → 1,234.568 lbs |
 | Cost per lb (lot cost, average, a batch's cost per finished lb, a finished lot's cost per lb, cost after shrink, a finished product's cost per lb) | "$", 4 decimals, "/lb" | 1.725 → $1.7250/lb; 1.68 → $1.6800/lb; 2.6318 → $2.6318/lb |
+| Crew labor (a batch's crew labor per finished lb) | a cost per lb: "$", thousands separators, 4 decimals, "/lb" | 0.4 → $0.4000/lb; 648688.3247 → $648,688.3247/lb |
 | Suggested price per lb, list price per lb, a sale's price per lb | "$", 2 decimals, "/lb" | 2.6818 → $2.68/lb; 2.685 → $2.69/lb; 1.005 → $1.01/lb |
 | Fee per lb (a margin fee) | "$", 4 decimals, "/lb" | 0.05 → $0.0500/lb |
 | Date | month abbreviation, day, year, in any time zone | 2026-10-07 → Oct 7, 2026 |
@@ -434,6 +498,8 @@ through the same formats:
 | Margin (at a list price) | the stored fraction written as a percent, 0 to 2 decimals with trailing zeros dropped, then "%" | 0.2 → 20%; 0.018 → 1.8%; 0.2001 → 20.01%; 0.2481 → 24.81%; -0.0527 → -5.27%; 0 → 0% |
 | Money total (a raw cost total, a day's sales total, and a stock value) | "$", thousands separators, 2 decimals | 3360 → $3,360.00; 10200 → $10,200.00; 1234.5678 → $1,234.57; 0.005 → $0.01; 504 → $504.00; 415.8244 → $415.82; 2323.8244 → $2,323.82 |
 | Days (days left) | 0 to 1 decimals with a trailing zero dropped, then " day" when the rounded value is exactly 1 and " days" otherwise | 5.3333 → 5.3 days; 7 → 7 days; 1 → 1 day; 0 → 0 days; 0.96 → 1 day |
+| Crew hours | 0 to 2 decimals with trailing zeros dropped | 1 → 1; 7.7 → 7.7; 999.99 → 999.99 |
+| Labor rate | "$", 2 decimals, "/hr" | 20 → $20.00/hr; 999.99 → $999.99/hr |
 | Change (a cost change or drift) | the absolute value of the fraction written as a percent, 0 to 2 decimals with trailing zeros dropped, then "%"; the words "up", "down", "above", and "below" carry the sign | 0.0962 → 9.62%; -0.1024 → 10.24%; 0.1 → 10%; 0.6667 → 66.67% |
 
 Where the database has nothing to show, the screen uses text:
@@ -456,6 +522,16 @@ Where the database has nothing to show, the screen uses text:
   finished good. This holds only after the read succeeded; a failed read shows the
   error view, never "$0.00".
 - The target margin of a finished product with none shows "No target".
+- A batch's Crew reads "4 people for 7.7 hours", "1 person for 1 hour", or, with no
+  crew, "Not entered". Its Crew labor reads the crew labor and the rate it kept,
+  "$0.4000/lb at $20.00/hr"; for a crew saved with no rate, "Per-lb fees used, no
+  labor rate when saved"; and with no crew, "Per-lb fees used, no crew entered".
+  The check step, the "Batch saved" panel, and Recent batches use the same texts,
+  asserted by `test/production-rules.test.ts` and `test/e2e/production-crew.spec.ts`.
+- The Labor rate section with no rate set reads "No labor rate set. Batches saved
+  with a crew use each product's per-lb fees until one is set.", and with a rate,
+  "$20.00/hr. Batches saved with a crew are costed at this rate.", asserted by
+  `test/e2e/labor-rate.spec.ts`.
 - The raw average cost, cost after shrink, and cost per lb of a finished
   product whose raw product has no non-void receipt show "None yet", whatever
   average a void left stored. Its margin at list price shows "None yet" too, as

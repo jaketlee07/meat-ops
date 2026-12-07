@@ -24,6 +24,8 @@ export const FORM_CONTROLS = [
   "input #finished-lbs",
   "input #production-date",
   "textarea #notes",
+  "input #crew-size",
+  "input #crew-hours",
   "button Save",
 ];
 
@@ -41,6 +43,8 @@ export function fields(page: Page) {
     finished: page.getByLabel("Finished lbs"),
     date: page.getByLabel("Production date"),
     notes: page.getByLabel("Notes (optional)"),
+    crewSize: page.getByLabel("Crew size (optional)", { exact: true }),
+    crewHours: page.getByLabel("Crew hours (optional)", { exact: true }),
     save: page.getByRole("button", { name: "Save", exact: true }),
     message: page.locator("#batch-message"),
     result: page.getByRole("status", { name: "Batch result" }),

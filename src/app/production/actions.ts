@@ -49,6 +49,8 @@ export async function saveBatch(formData: FormData): Promise<SaveState> {
           finishedLbsOut: input.finishedLbs,
           productionDate: input.productionDate,
           notes: input.notes,
+          crewSize: input.crew?.size,
+          crewHours: input.crew?.hours,
         }),
       readAfter: async (client, batch, { product }) => {
         const [lotsUsed, finishedLot, stockAfter] = await Promise.all([

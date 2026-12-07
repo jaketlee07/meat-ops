@@ -25,6 +25,17 @@ export function parseListPrice(text: string): ValueParse {
   return { ok: true, value };
 }
 
+// The labor rate per hour (labor-cost-per-batch AC-0027). Blank is refused: the
+// section only sets a rate, it never clears one.
+export function parseLaborRate(text: string): ValueParse {
+  if (!NUMBER_TEXT.test(text)) return { ok: false, error: "Enter the labor rate per hour, like 18.50." };
+  if (decimalPlaces(text) > 2) return { ok: false, error: "Use at most 2 decimal places for a rate." };
+  const value = Number(text);
+  if (value === 0) return { ok: false, error: "Labor rate must be above 0." };
+  if (value >= 1000) return { ok: false, error: "Labor rate must be below 1,000." };
+  return { ok: true, value };
+}
+
 export interface WhatIfFields {
   rawCode: string;
   cost: string;

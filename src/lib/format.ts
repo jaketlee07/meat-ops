@@ -56,6 +56,28 @@ export function formatPricePerLb(price: number): string {
   return `${pricePerLb.format(price)}/lb`;
 }
 
+const hours = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+// Crew hours (labor-cost-per-batch AC-0020): 0 to 2 decimals, no unit.
+export function formatHours(value: number): string {
+  return hours.format(value);
+}
+
+const people = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+// A crew size (labor-cost-per-batch AC-0020): "1 person", "4 people".
+export function formatCrewSize(size: number): string {
+  return size === 1 ? "1 person" : `${people.format(size)} people`;
+}
+
+// A labor rate (labor-cost-per-batch AC-0021 and AC-0026): "$20.00/hr".
+export function formatRatePerHour(rate: number): string {
+  return `${pricePerLb.format(rate)}/hr`;
+}
+
 export function formatDate(isoDate: string): string {
   return date.format(new Date(`${isoDate}T00:00:00Z`));
 }
