@@ -3,7 +3,7 @@
 - **Slug:** labor-cost-per-batch
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Related intents:** capability:batch-stages-and-scanning
@@ -93,6 +93,12 @@ validation_hook:
 
 - One spec under `docs/specs/`, with a migration that adds crew labor to the engine. Today's golden numbers stay, and new ones cover crew labor.
 - It builds only when no build of `batch-stages-and-scanning` or `warehouse-locations` runs, since all three change how the engine makes a batch.
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #70, merged as `8520bfb` on 2026-12-06 (America/Chicago); `docs/specs/labor-cost-per-batch/spec.md`, Shipped, the intent's one delivery; its verification ledger's full run, reviews, and close-out section; the navigator's record query, which shows `spec:labor-cost-per-batch` under this intent with no delivery diagnostic.
+- **Follow-ons:** `labor-cost-per-batch-review-nits` (Draft) holds the one review leftover; `hosted-real-data-load` keeps the `labor` fee code check.
 
 ## Source
 
