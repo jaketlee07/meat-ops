@@ -1,6 +1,6 @@
 # Spec: lot-count-and-write-off
 
-- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Non-goals, and De-risk limits in the intent [`docs/product/intents/lot-count-and-write-off.md`](../../product/intents/lot-count-and-write-off.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §5 ("Adjust a lot", "Void a receipt", and "Correct a receipt") and §11; the `src/app/` row and the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)
@@ -116,88 +116,88 @@ The worked example: raw product RAW-TOM, which makes 502, has two untouched lots
 
 **Placement and look**
 
-- [ ] **AC-0001.** Given Recent receipts with an untouched, an in-use, and a void receipt, each receipt that is not void shows a button with the text "Adjust" and the accessible name "Adjust lot <its lot number>", and the void receipt shows none.
-- [ ] **AC-0002.** Tab reaches the stops Receiving had at base commit 8520bfb in the same order, with one "button Adjust" stop right after each "button Correct" stop and no other new stop.
-- [ ] **AC-0003.** At 1280 px with the default text size (the table look), in a receipt at rest, Adjust sits under Correct: Adjust's top is at or below Correct's bottom, and their right edges are within 1 px.
-- [ ] **AC-0004.** In the table look, in a receipt at rest, the middle of the Received date's line lies between Correct's top and bottom.
-- [ ] **AC-0005.** At 390 px and at 1024 px with the default text size (the card look), in a receipt at rest, Adjust comes after Correct: either their tops are within 1 px and Adjust's left edge is at or right of Correct's right edge, or Adjust's top is at or below Correct's bottom.
-- [ ] **AC-0006.** At each of these sizes, each Adjust box is at least 44 px tall and 44 px wide: 390, 1024, and 1280 px, each at a 16 px and a 20 px root text size, and 1280 px at a 32 px root text size (200%).
-- [ ] **AC-0007.** At each size AC-0006 lists, each Adjust label stays inside its box: the button's scroll width and scroll height are at most 1 px over its client width and client height.
-- [ ] **AC-0008.** At each size AC-0006 lists, each Adjust box lies inside its receipt's item and inside the Recent receipts section, on all four edges.
-- [ ] **AC-0009.** Each Adjust has the same computed font size, font weight, text color, background color, border color, height, and left and right padding as the Correct button of the same receipt.
+- [x] **AC-0001.** Given Recent receipts with an untouched, an in-use, and a void receipt, each receipt that is not void shows a button with the text "Adjust" and the accessible name "Adjust lot <its lot number>", and the void receipt shows none.
+- [x] **AC-0002.** Tab reaches the stops Receiving had at base commit 8520bfb in the same order, with one "button Adjust" stop right after each "button Correct" stop and no other new stop.
+- [x] **AC-0003.** At 1280 px with the default text size (the table look), in a receipt at rest, Adjust sits under Correct: Adjust's top is at or below Correct's bottom, and their right edges are within 1 px.
+- [x] **AC-0004.** In the table look, in a receipt at rest, the middle of the Received date's line lies between Correct's top and bottom.
+- [x] **AC-0005.** At 390 px and at 1024 px with the default text size (the card look), in a receipt at rest, Adjust comes after Correct: either their tops are within 1 px and Adjust's left edge is at or right of Correct's right edge, or Adjust's top is at or below Correct's bottom.
+- [x] **AC-0006.** At each of these sizes, each Adjust box is at least 44 px tall and 44 px wide: 390, 1024, and 1280 px, each at a 16 px and a 20 px root text size, and 1280 px at a 32 px root text size (200%).
+- [x] **AC-0007.** At each size AC-0006 lists, each Adjust label stays inside its box: the button's scroll width and scroll height are at most 1 px over its client width and client height.
+- [x] **AC-0008.** At each size AC-0006 lists, each Adjust box lies inside its receipt's item and inside the Recent receipts section, on all four edges.
+- [x] **AC-0009.** Each Adjust has the same computed font size, font weight, text color, background color, border color, height, and left and right padding as the Correct button of the same receipt.
 
 **The dialog**
 
-- [ ] **AC-0010.** Pressing Adjust opens a modal dialog named "Adjust lot <lot number>" with Cancel focused.
-- [ ] **AC-0011.** Tab in the dialog moves through Cancel, "Lbs left now", the "Reason" radio group, "Note (optional)", and "Save adjustment", in that order.
-- [ ] **AC-0012.** When the dialog opens with no save waiting, "Lbs left now" is empty, no reason is chosen, and the note is empty.
-- [ ] **AC-0013.** The text "Remaining now: <the lot's Remaining as the list shows it>", such as "Remaining now: 100 lbs", is visible under the "Lbs left now" field and above the "Reason" group.
-- [ ] **AC-0014.** That text is part of the "Lbs left now" field's accessible description, with and without a message on the field.
-- [ ] **AC-0015.** The "Reason" group is a radio group holding four radio buttons, named Count, Waste, Spoilage, and Other, in that order.
-- [ ] **AC-0016.** Each radio button's own box is at least 44 px tall and 44 px wide.
-- [ ] **AC-0017.** The "Lbs left now", "Reason", and "Note (optional)" labels each show at 14 px, weight 500, in the color `--color-ink-secondary` computes to.
-- [ ] **AC-0018.** The dialog's accessible description includes "After this, the receipt can be corrected but not voided."
-- [ ] **AC-0019.** With no message showing, that sentence is the last visible text before "Save adjustment" in the dialog, and its bottom is above the button's top.
-- [ ] **AC-0020.** With no save waiting, Cancel and Escape each close the dialog, record nothing, and return focus to that receipt's Adjust.
+- [x] **AC-0010.** Pressing Adjust opens a modal dialog named "Adjust lot <lot number>" with Cancel focused.
+- [x] **AC-0011.** Tab in the dialog moves through Cancel, "Lbs left now", the "Reason" radio group, "Note (optional)", and "Save adjustment", in that order.
+- [x] **AC-0012.** When the dialog opens with no save waiting, "Lbs left now" is empty, no reason is chosen, and the note is empty.
+- [x] **AC-0013.** The text "Remaining now: <the lot's Remaining as the list shows it>", such as "Remaining now: 100 lbs", is visible under the "Lbs left now" field and above the "Reason" group.
+- [x] **AC-0014.** That text is part of the "Lbs left now" field's accessible description, with and without a message on the field.
+- [x] **AC-0015.** The "Reason" group is a radio group holding four radio buttons, named Count, Waste, Spoilage, and Other, in that order.
+- [x] **AC-0016.** Each radio button's own box is at least 44 px tall and 44 px wide.
+- [x] **AC-0017.** The "Lbs left now", "Reason", and "Note (optional)" labels each show at 14 px, weight 500, in the color `--color-ink-secondary` computes to.
+- [x] **AC-0018.** The dialog's accessible description includes "After this, the receipt can be corrected but not voided."
+- [x] **AC-0019.** With no message showing, that sentence is the last visible text before "Save adjustment" in the dialog, and its bottom is above the button's top.
+- [x] **AC-0020.** With no save waiting, Cancel and Escape each close the dialog, record nothing, and return focus to that receipt's Adjust.
 
 **The rules**
 
-- [ ] **AC-0021.** The lbs left rule returns, first match wins: "Enter the lbs left, like 480 or 32.5." for text that is blank or is not a plain decimal number (digits with at most one point, so "-5", "1e3", and "5 lbs" fail); "Use at most 3 decimal places for lbs left." for more than 3 decimals; and no message for any other text, "0" and "0.000" included.
-- [ ] **AC-0022.** The reason rule returns "Choose a reason." for a missing reason or any value but count, waste, spoilage, or other, and no message for each of those four.
-- [ ] **AC-0023.** The note rule returns "Keep the note to 500 characters or fewer." when the note as typed is longer than 500 characters (JavaScript string length), and no message at 500.
-- [ ] **AC-0024.** Given a signed-in operator and fields that break the AC-0021, AC-0022, or AC-0023 rules, the decision returns those rules' messages and makes no write.
-- [ ] **AC-0025.** A note with leading or trailing white space is recorded with that white space removed, and a note that is then empty is recorded as no note (`lot_adjustments.note` is null).
-- [ ] **AC-0026.** Given a rule message, the dialog stays open and records nothing.
-- [ ] **AC-0027.** Given a rule message, focus moves to the first field with a message, in the order lbs, reason (its first radio button), note.
-- [ ] **AC-0028.** Each rule message shows under its field, linked by `aria-describedby`, with `aria-invalid="true"` on the field, or on the radio group for the reason.
+- [x] **AC-0021.** The lbs left rule returns, first match wins: "Enter the lbs left, like 480 or 32.5." for text that is blank or is not a plain decimal number (digits with at most one point, so "-5", "1e3", and "5 lbs" fail); "Use at most 3 decimal places for lbs left." for more than 3 decimals; and no message for any other text, "0" and "0.000" included.
+- [x] **AC-0022.** The reason rule returns "Choose a reason." for a missing reason or any value but count, waste, spoilage, or other, and no message for each of those four.
+- [x] **AC-0023.** The note rule returns "Keep the note to 500 characters or fewer." when the note as typed is longer than 500 characters (JavaScript string length), and no message at 500.
+- [x] **AC-0024.** Given a signed-in operator and fields that break the AC-0021, AC-0022, or AC-0023 rules, the decision returns those rules' messages and makes no write.
+- [x] **AC-0025.** A note with leading or trailing white space is recorded with that white space removed, and a note that is then empty is recorded as no note (`lot_adjustments.note` is null).
+- [x] **AC-0026.** Given a rule message, the dialog stays open and records nothing.
+- [x] **AC-0027.** Given a rule message, focus moves to the first field with a message, in the order lbs, reason (its first radio button), note.
+- [x] **AC-0028.** Each rule message shows under its field, linked by `aria-describedby`, with `aria-invalid="true"` on the field, or on the radio group for the reason.
 
 **A save**
 
-- [ ] **AC-0029.** Saving 40 on lot B with the reason Waste and the note "trim bin" writes one `lot_adjustments` row for lot B with old lbs 100, new lbs 40, reason `waste`, and note "trim bin", and no other `lot_adjustments` row.
-- [ ] **AC-0030.** After that save, a status region named "Adjustment of lot <lot number>" shows the heading "Lot adjusted", and the heading has focus.
-- [ ] **AC-0031.** Under the heading, the panel's lines read, in order, "Lot <lot number>", "Reason: Waste", and "Note: trim bin".
-- [ ] **AC-0032.** After a save with no note, the panel shows no line starting "Note:".
-- [ ] **AC-0033.** The panel's "Lot" table shows Remaining before 100 lbs and after 40 lbs, and its Stock table shows On hand before 200 lbs and after 140 lbs, and Average cost before $2.5000/lb and after $2.2857/lb.
-- [ ] **AC-0034.** For a RAW-TOM lot, the panel's "Suggested price" table has one row, "502 Smoked Turkey Drums Tom", whose before and after equal 502's suggested price per lb in `v_product_pricing` read before and after the save, formatted as Receiving formats a price.
-- [ ] **AC-0035.** For a RAW-CHK lot, the panel shows "No finished products are made from this raw product." and no "Suggested price" table.
-- [ ] **AC-0036.** After the save, and after a reload, lot B's Remaining in Recent receipts reads 40 lbs, the "Stock and prices" card reads On hand 140 lbs, and lot B shows "In use" with no Void.
-- [ ] **AC-0037.** A lot written off to 0 lbs still shows Adjust.
-- [ ] **AC-0038.** A Count of 25 saved on that emptied lot leaves its Remaining at 25 lbs.
-- [ ] **AC-0039.** A receipt that a search or "Show 10 more" lists shows Adjust, as the 10 latest do.
+- [x] **AC-0029.** Saving 40 on lot B with the reason Waste and the note "trim bin" writes one `lot_adjustments` row for lot B with old lbs 100, new lbs 40, reason `waste`, and note "trim bin", and no other `lot_adjustments` row.
+- [x] **AC-0030.** After that save, a status region named "Adjustment of lot <lot number>" shows the heading "Lot adjusted", and the heading has focus.
+- [x] **AC-0031.** Under the heading, the panel's lines read, in order, "Lot <lot number>", "Reason: Waste", and "Note: trim bin".
+- [x] **AC-0032.** After a save with no note, the panel shows no line starting "Note:".
+- [x] **AC-0033.** The panel's "Lot" table shows Remaining before 100 lbs and after 40 lbs, and its Stock table shows On hand before 200 lbs and after 140 lbs, and Average cost before $2.5000/lb and after $2.2857/lb.
+- [x] **AC-0034.** For a RAW-TOM lot, the panel's "Suggested price" table has one row, "502 Smoked Turkey Drums Tom", whose before and after equal 502's suggested price per lb in `v_product_pricing` read before and after the save, formatted as Receiving formats a price.
+- [x] **AC-0035.** For a RAW-CHK lot, the panel shows "No finished products are made from this raw product." and no "Suggested price" table.
+- [x] **AC-0036.** After the save, and after a reload, lot B's Remaining in Recent receipts reads 40 lbs, the "Stock and prices" card reads On hand 140 lbs, and lot B shows "In use" with no Void.
+- [x] **AC-0037.** A lot written off to 0 lbs still shows Adjust.
+- [x] **AC-0038.** A Count of 25 saved on that emptied lot leaves its Remaining at 25 lbs.
+- [x] **AC-0039.** A receipt that a search or "Show 10 more" lists shows Adjust, as the 10 latest do.
 
 **Refusals**
 
-- [ ] **AC-0040.** Saving lbs left above the lot's limit (its weight minus the lbs unreversed batches used, which the database gives) keeps the dialog open, records nothing, and shows "Lbs left must be from 0 to <limit> for this lot." under the lbs field, the limit formatted as Receiving formats a weight, such as "Lbs left must be from 0 to 60 lbs for this lot." for a 100 lb lot a batch drew 40 lbs from.
-- [ ] **AC-0041.** On that refusal, focus moves to "Lbs left now", which carries `aria-invalid="true"` and the message in its `aria-describedby`.
-- [ ] **AC-0042.** On a lot voided after the list loaded, a save closes the dialog, records nothing, and that receipt's alert, focused, reads "The lot wasn't adjusted. This receipt is void. Reload to see the latest stock."
-- [ ] **AC-0043.** With the session ended after the list loaded, a save closes the dialog, records nothing, and that receipt's alert, focused, reads "You're signed out. Sign in again to adjust this lot."
-- [ ] **AC-0044.** When the Adjust request is dropped before it reaches the server, the dialog closes, Recent receipts stays on the page with every receipt's controls, and that receipt's alert, focused, reads "The lot may not have been adjusted. Reload this page to see whether it was."
-- [ ] **AC-0062.** A save the database refuses for a reason the page does not name (staged by holding the product's stock lock until the save times out) closes the dialog, records nothing, and shows AC-0045's text for any other database refusal, with the reason the database gave, in that receipt's alert, focused.
-- [ ] **AC-0063.** Each message AC-0045 gives for a refused save shows, focused, in that receipt's alert, with the dialog closed. Beyond AC-0042, AC-0043, AC-0044, and AC-0062, the browser suite shows this for the not-operator text (the operator taken off `private.operators` after the page loads) and for the before-write text (`select` on `lots` revoked from `authenticated` after the page loads).
-- [ ] **AC-0045.** The decision returns these messages: an ended session gives AC-0043's text; a signed-in account that is not an operator, or a 42501 refusal from the write, gives "The lot wasn't adjusted. This account isn't allowed to use Meat Ops."; a failure before the write (the caller check or a read throws, or the lot is not found) gives "The lot wasn't adjusted. Try again in a moment."; a write with no answer or no row gives AC-0044's text; the void refusal gives AC-0042's text; any other database refusal but the range refusal gives "The lot wasn't adjusted. <the database's reason>. Reload to see the latest stock."
-- [ ] **AC-0046.** The decision settles the caller before any read or write: with an ended, non-operator, or failed caller, it makes no read and no write.
-- [ ] **AC-0047.** The decision logs exactly one line for each of these, and nothing else: a failure before the write logs "adjustLot failed at before-write: <the error's message>"; a write that throws, returns no row, or is refused by the database (the range and void refusals included) logs "adjustLot failed at write: <the error's message>", with " (code <code>)" when the error has one; a read after the write that fails logs a line starting "adjustLot: reading the details after the write failed: ". An ended or non-operator caller, a rule message, and a success log nothing.
-- [ ] **AC-0048.** No line the decision logs holds the note.
-- [ ] **AC-0049.** When the write succeeds and the reads after it fail, the panel shows "Lot adjusted", "Lot <lot number>", and "The new figures couldn't be loaded. Reload to see them."
-- [ ] **AC-0050.** A captured Adjust request replayed with no session, and replayed as a signed-in non-operator, writes no `lot_adjustments` row and leaves the lot's remaining lbs as they were, while the same request replayed as an operator writes one row.
-- [ ] **AC-0051.** The no-session replay answers with AC-0043's text, and the non-operator replay answers with AC-0045's not-operator text.
-- [ ] **AC-0052.** A hand-made Adjust request from a signed-in operator answers with a state, not an error, and writes no row, for each of: a note of 501 characters (AC-0023's message), a number in place of the lbs text (AC-0021's first message), no fields at all (AC-0021's first message and AC-0022's message), and a lot id that names no lot (AC-0045's before-write text).
+- [x] **AC-0040.** Saving lbs left above the lot's limit (its weight minus the lbs unreversed batches used, which the database gives) keeps the dialog open, records nothing, and shows "Lbs left must be from 0 to <limit> for this lot." under the lbs field, the limit formatted as Receiving formats a weight, such as "Lbs left must be from 0 to 60 lbs for this lot." for a 100 lb lot a batch drew 40 lbs from.
+- [x] **AC-0041.** On that refusal, focus moves to "Lbs left now", which carries `aria-invalid="true"` and the message in its `aria-describedby`.
+- [x] **AC-0042.** On a lot voided after the list loaded, a save closes the dialog, records nothing, and that receipt's alert, focused, reads "The lot wasn't adjusted. This receipt is void. Reload to see the latest stock."
+- [x] **AC-0043.** With the session ended after the list loaded, a save closes the dialog, records nothing, and that receipt's alert, focused, reads "You're signed out. Sign in again to adjust this lot."
+- [x] **AC-0044.** When the Adjust request is dropped before it reaches the server, the dialog closes, Recent receipts stays on the page with every receipt's controls, and that receipt's alert, focused, reads "The lot may not have been adjusted. Reload this page to see whether it was."
+- [x] **AC-0062.** A save the database refuses for a reason the page does not name (staged by holding the product's stock lock until the save times out) closes the dialog, records nothing, and shows AC-0045's text for any other database refusal, with the reason the database gave, in that receipt's alert, focused.
+- [x] **AC-0063.** Each message AC-0045 gives for a refused save shows, focused, in that receipt's alert, with the dialog closed. Beyond AC-0042, AC-0043, AC-0044, and AC-0062, the browser suite shows this for the not-operator text (the operator taken off `private.operators` after the page loads) and for the before-write text (`select` on `lots` revoked from `authenticated` after the page loads).
+- [x] **AC-0045.** The decision returns these messages: an ended session gives AC-0043's text; a signed-in account that is not an operator, or a 42501 refusal from the write, gives "The lot wasn't adjusted. This account isn't allowed to use Meat Ops."; a failure before the write (the caller check or a read throws, or the lot is not found) gives "The lot wasn't adjusted. Try again in a moment."; a write with no answer or no row gives AC-0044's text; the void refusal gives AC-0042's text; any other database refusal but the range refusal gives "The lot wasn't adjusted. <the database's reason>. Reload to see the latest stock."
+- [x] **AC-0046.** The decision settles the caller before any read or write: with an ended, non-operator, or failed caller, it makes no read and no write.
+- [x] **AC-0047.** The decision logs exactly one line for each of these, and nothing else: a failure before the write logs "adjustLot failed at before-write: <the error's message>"; a write that throws, returns no row, or is refused by the database (the range and void refusals included) logs "adjustLot failed at write: <the error's message>", with " (code <code>)" when the error has one; a read after the write that fails logs a line starting "adjustLot: reading the details after the write failed: ". An ended or non-operator caller, a rule message, and a success log nothing.
+- [x] **AC-0048.** No line the decision logs holds the note.
+- [x] **AC-0049.** When the write succeeds and the reads after it fail, the panel shows "Lot adjusted", "Lot <lot number>", and "The new figures couldn't be loaded. Reload to see them."
+- [x] **AC-0050.** A captured Adjust request replayed with no session, and replayed as a signed-in non-operator, writes no `lot_adjustments` row and leaves the lot's remaining lbs as they were, while the same request replayed as an operator writes one row.
+- [x] **AC-0051.** The no-session replay answers with AC-0043's text, and the non-operator replay answers with AC-0045's not-operator text.
+- [x] **AC-0052.** A hand-made Adjust request from a signed-in operator answers with a state, not an error, and writes no row, for each of: a note of 501 characters (AC-0023's message), a number in place of the lbs text (AC-0021's first message), no fields at all (AC-0021's first message and AC-0022's message), and a lot id that names no lot (AC-0045's before-write text).
 
 **While a save waits**
 
-- [ ] **AC-0053.** While a save waits, Cancel and "Save adjustment" carry `aria-disabled="true"` and no `disabled` attribute.
-- [ ] **AC-0054.** While a save waits, a press of Cancel and the first press of Escape leave the dialog open. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
-- [ ] **AC-0055.** While a save waits, a second press of "Save adjustment" sends no second request.
-- [ ] **AC-0056.** When the browser closes the dialog while a save waits (a second Escape in a row) and the save then returns the range refusal, the dialog opens again with the typed lbs, reason, and note, and AC-0040's message under the lbs field. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
+- [x] **AC-0053.** While a save waits, Cancel and "Save adjustment" carry `aria-disabled="true"` and no `disabled` attribute.
+- [x] **AC-0054.** While a save waits, a press of Cancel and the first press of Escape leave the dialog open. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
+- [x] **AC-0055.** While a save waits, a second press of "Save adjustment" sends no second request.
+- [x] **AC-0056.** When the browser closes the dialog while a save waits (a second Escape in a row) and the save then returns the range refusal, the dialog opens again with the typed lbs, reason, and note, and AC-0040's message under the lbs field. *Amended (decided by the coordinating session, meat-ops-69, on the owner's delegation, 2026-12-07): in Chromium, once the save has started, the dialog stays open after the first Escape, and a second Escape with nothing between closes it.*
 
 **Whole page and suite**
 
-- [ ] **AC-0057.** The full suite (`npm test`, Vitest then the browser suite) passes, the golden costing suite included.
-- [ ] **AC-0058.** The branch's diff to every existing file under `test/` changes only what the Ask first rule allows, each listed assertion only by that rule's one allowed change.
-- [ ] **AC-0059.** The branch's diff to `test/e2e/receiving-page.ts` only adds new exports and changes no existing export.
-- [ ] **AC-0064.** When a run starts with `select` on `lots` or on `lot_adjustments` withdrawn from `authenticated`, as a run killed inside AC-0049's or AC-0063's tests leaves it, the suites' global setup grants it back before any test runs, and it grants nothing when the grant is already in place, as it does for `receipt_corrections`.
-- [ ] **AC-0060.** `checkPageState` finds no violation on `/receiving` with RAW-TOM chosen in each of these states: the dialog open, a rule message showing, the "Lot adjusted" panel showing, and a refusal showing in the list.
-- [ ] **AC-0061.** With the "Lot adjusted" panel showing, at 390 px and at 1280 px with the default text size, each of the panel's tables ends inside its receipt's item, no cell's text runs past its cell, and no Before or After number splits across lines.
+- [x] **AC-0057.** The full suite (`npm test`, Vitest then the browser suite) passes, the golden costing suite included.
+- [x] **AC-0058.** The branch's diff to every existing file under `test/` changes only what the Ask first rule allows, each listed assertion only by that rule's one allowed change.
+- [x] **AC-0059.** The branch's diff to `test/e2e/receiving-page.ts` only adds new exports and changes no existing export.
+- [x] **AC-0064.** When a run starts with `select` on `lots` or on `lot_adjustments` withdrawn from `authenticated`, as a run killed inside AC-0049's or AC-0063's tests leaves it, the suites' global setup grants it back before any test runs, and it grants nothing when the grant is already in place, as it does for `receipt_corrections`.
+- [x] **AC-0060.** `checkPageState` finds no violation on `/receiving` with RAW-TOM chosen in each of these states: the dialog open, a rule message showing, the "Lot adjusted" panel showing, and a refusal showing in the list.
+- [x] **AC-0061.** With the "Lot adjusted" panel showing, at 390 px and at 1280 px with the default text size, each of the panel's tables ends inside its receipt's item, no cell's text runs past its cell, and no Before or After number splits across lines.
 
 ## Follow-ons
 
