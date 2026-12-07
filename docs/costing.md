@@ -4,7 +4,7 @@ This is the source of truth for the costing math. The tests in
 `test/costing.test.ts`, `test/engine.test.ts`, `test/corrections.test.ts`,
 `test/pricing.test.ts`, `test/receipt-corrections.test.ts`,
 `test/batch-reversal.test.ts`, `test/zero-stock.test.ts`,
-`test/alerts-corrections.test.ts`, `test/home-figures.test.ts`, and `test/crew-labor.test.ts` encode every costing number below. The rules and reads around them are in
+`test/alerts-corrections.test.ts`, `test/home-figures.test.ts`, `test/stock-lots.test.ts`, and `test/crew-labor.test.ts` encode every costing number below. The rules and reads around them are in
 `test/correction-rules.test.ts`, `test/corrections-data.test.ts`, and
 `test/save-correction.test.ts`, and the two pages' end-to-end checks are in
 `test/e2e/correct.spec.ts` and `test/e2e/reverse.spec.ts`. The display formats
@@ -15,7 +15,7 @@ wrong, not the test.
 
 The math lives only in Postgres: the functions `receive_lot`, `produce_batch`,
 `record_sale`, `void_receipt`, `void_sale`, `adjust_lot`, `correct_receipt`, and `reverse_batch`, the views
-`v_product_pricing`, `v_sale_summary`, `v_daily_sales`, and `v_stock_value`, and the function `price_what_if`.
+`v_product_pricing`, `v_sale_summary`, `v_daily_sales`, `v_stock_value`, and `v_stock_lots`, and the function `price_what_if`.
 Nothing in TypeScript computes a cost, an average, or a price.
 
 ## Cost build-up per finished lb
@@ -447,8 +447,8 @@ batch 2, and RAW-TOM has 1,000 lbs on hand at 1.8000.
 
 ## Today's sales and stock value
 
-The "Today" page shows two money figures, both worked out by views and left
-unrounded. The screen rounds them for display (see the Rounding note).
+The "Today" page shows two money figures and a value for each lot, all worked
+out by views and left unrounded. The screen rounds them for display (see the Rounding note).
 
 - **Today's sales** (`v_daily_sales.sales_total`) is the sum of `lbs_sold ×
   price_per_lb` over the sale items of one date's sales that are not voided. A
@@ -463,6 +463,11 @@ unrounded. The screen rounds them for display (see the Rounding note).
   goods it drew from, so they count again in `finished_value`. The view has one row when the caller can see at least
   one lot or finished good, and no row otherwise: for a caller who cannot read
   stock, and for one who can when no lot and no finished good exist.
+- **Stock by lot** (`v_stock_lots.value`) is one lot's or one finished good's
+  `lbs_left × cost_per_lb`, where a lot's cost per lb is its
+  `current_unit_cost` and a finished good's is its `cost_per_lb`. Only rows
+  with lbs left appear. Summed per kind, the values equal `raw_value` and
+  `finished_value`, and summed per product, the lbs equal `v_stock_on_hand`.
 
 Worked example (`test/home-figures.test.ts`). Sales of 502 on one date: 100 lbs at
 $3.2900/lb and 50 lbs at $3.5000/lb, and a 10 lb sale at $3.0000/lb that is
@@ -471,6 +476,10 @@ lbs at $1.6800/lb and then 500 lbs at $1.8000/lb, a batch of 502 from 400 raw
 lbs (308 finished lbs at $2.6318/lb), and those sales, the raw value is
 600 × 1.68 + 500 × 1.80 = 1,908, the finished value is 158 × 2.6318 = 415.8244,
 and the total value is 2,323.8244.
+
+Worked example (`test/stock-lots.test.ts`). After the same receipts and batch,
+before any sale, the two lots' values are 600 × 1.68 = 1,008 and
+500 × 1.80 = 900, and the batch's finished good's is 308 × 2.6318 = 810.5944.
 
 ## Rounding note
 

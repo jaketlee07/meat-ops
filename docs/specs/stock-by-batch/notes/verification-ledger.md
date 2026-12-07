@@ -41,3 +41,32 @@ Execution evidence for `docs/specs/stock-by-batch/`, in the order observed. Buil
   - Ranked by date, then id: both AC-0028 tests failed.
 - After the restore, `test/stock-lots.test.ts` ran again: see the line below.
 - `npx vitest run test/stock-lots.test.ts` after the restore: Tests 15 passed (15).
+
+## Rebase onto main (2026-12-06)
+
+- The coordinating session merged labor-cost-per-batch into main as 8520bfb and asked for a rebase. `git rebase origin/main`: one conflict besides the types, `PARAM_TYPES` in `test/db.ts`. Main's `p_rate`, `p_crew_size`, and `p_crew_hours` and this branch's `p_lot_number` and `p_batch_number` were all kept. `src/lib/database.types.ts` was taken from main, not merged by hand.
+- Folder check, then `npm run db:reset:stack-b`: pass. `npm run gen:types` added only `v_stock_lots` (17 lines) to main's types. `npm run typecheck`: pass. `npx vitest run test/stock-lots.test.ts test/home-reads.test.ts test/sales-data.test.ts test/access.test.ts`: 65 passed, 1 failed, the AC-0036 page check, red because the page now awaits eight reads. T3's AC-0013 change below fixes it.
+
+## T3 (2026-12-06)
+
+- AC-0013: `test/home-reads.test.ts` lists `listStockLots` among Today's reads. Its source-check tests now name AC-0013 and AC-0036, build pages of eight reads, and assert the message "the elements are not the eight reads, once each". `npx vitest run test/home-reads.test.ts`: 25 passed.
+- AC-0014: `SECTIONS` in `test/e2e/home-page.ts` gains "Stock by lot" as its fifth entry. The section-order test in `test/e2e/home.spec.ts` is now titled "AC-0014, AC-0030: the five sections run in order ...".
+- `test/e2e/stock-by-lot.spec.ts` covers AC-0015 to AC-0023, AC-0027, AC-0031, and AC-0032 in 13 tests. `E2E_PORT=3200 npm run test:e2e -- test/e2e/stock-by-lot.spec.ts test/e2e/home.spec.ts`: 41 passed (20.8 s).
+- Each `next build` here first stops with the Next.js 16.4.2 `SecurityFatalError` upgrade notice, and the next build passes. Browser runs were repeated once after that stop. No upgrade was run.
+- A throwaway probe, deleted after use, measured the section at each look: its content box was 59.4rem at 1280 px and 69.4rem at 1440 px with the default text size (the table look), and 43.4rem at 1024 px, 20.3rem at 390 px, and 43.8rem at 1280 px with 20 px text (the card look). So the layout and long-value tests at 1280 px with the default text size run on the table look, and the others run on the cards. Screenshots were read at 1280, 1024, and 390 px.
+- After the screenshots, cards were tiled in columns of at least 18rem, so a label stays near its value at 1024 px. The section's 13 tests passed again.
+
+## T4 (2026-12-06)
+
+Each Durable Outputs row, read against the migration and the code:
+
+- Views: `SYSTEM-SPEC.md` §4 names `v_stock_lots`, its 12 columns as the migration selects them, and its rows (lbs left above 0).
+- Money figures: `docs/costing.md` names `v_stock_lots` in its list of views and `test/stock-lots.test.ts` in its list of suites. Its stock value section gives a row's value as lbs left times cost per lb, the per-kind sums equal to `v_stock_value`, and AC-0003's example (1,008, 900, and 810.5944).
+- Screens: the overview's `src/app` row names five sections, "Stock by lot" last, with what it shows, its table and card looks, and the eight reads.
+- Database and access: the overview's `supabase/migrations/` row names `v_stock_lots` among the home-screen views, `security_invoker`, with select granted to `authenticated` and `service_role` only. The Access model's list, now nine views, names it under the same revoke and grant.
+- Data layer: the overview's `src/lib/` row names `listStockLots`, its read in pages of 500, and `readAllPages` taking each caller's key and label.
+- Accepted risks: the `src/lib/` row states the paging gap past 500 lots, and the `src/app` row states that the order is the ledger's, not the cooler's. Each gives 2026-12-06 as the owner's date.
+- Test suites: the `test/` row names `stock-lots.test.ts`, and the `test/e2e/` row names `stock-by-lot.spec.ts`.
+- Decision record: the criteria are unchanged, and the `src/app` row states each choice as current behavior.
+- Delivery coordination: the navigator check runs at close-work.
+- No em dash was added to any of the three docs.
