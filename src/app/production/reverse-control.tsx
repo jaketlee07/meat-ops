@@ -141,7 +141,7 @@ export function ReverseControl({ batchNumber, madeOn, finishedLbs, productCode, 
   }, [invalid]);
 
   // While a reversal is pending, the browser can have closed the dialog on a
-  // third Escape and the button is live again: showing the dialog again must
+  // second Escape in a row and the button is live again: showing the dialog again must
   // keep the reason that was sent.
   function open() {
     if (pending) {
