@@ -94,6 +94,13 @@ export default async function setup(): Promise<void> {
     if (!report.rows[0]?.granted) {
       await pg.query("grant execute on function public.raw_cost_report(date, date) to authenticated");
     }
+    // The same for the location reads the trace-lot-location suites withdraw (AC-0013 and AC-0014).
+    for (const relation of ["locations", "v_lot_locations"]) {
+      const location = await pg.query<{ granted: boolean }>(
+        `select has_table_privilege('authenticated', 'public.${relation}', 'select') as granted`,
+      );
+      if (!location.rows[0]?.granted) await pg.query(`grant select on table public.${relation} to authenticated`);
+    }
     await pg.query(
       "insert into private.operators(user_id) select unnest($1::uuid[]) on conflict (user_id) do nothing",
       [[operatorId, passwordOperatorId]],

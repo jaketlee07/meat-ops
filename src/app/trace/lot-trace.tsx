@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatCostPerLb, formatDate, formatWeight } from "../../lib/format";
-import type { LotTrace } from "../../lib/trace";
+import type { LotLocations, LotTrace } from "../../lib/trace";
 import { CARD_SECTION, CARD_TOP, Facts } from "../facts";
 
 const LINK =
@@ -31,13 +31,76 @@ const STOCK_CELLS = [
 ].join(" ");
 const STOCK_NAMES = ["Batch number", "Product", "Made", "Lbs on hand"];
 
+// The same list once a location is loaded: a fifth column, Location, and its own wider switch (`tstock-located`).
+// The classes are spelled out in full because Tailwind finds them only as written.
+const LOCATED_COLUMNS =
+  "tstock-located:grid-cols-[minmax(7rem,1fr)_minmax(8rem,2fr)_6rem_6rem_minmax(8.75rem,1fr)] tstock-located:gap-x-1.5 tstock-located:px-4";
+const LOCATED_CELLS = [
+  "tstock-located:[&>dl]:grid tstock-located:[&>dl]:col-start-2 tstock-located:[&>dl]:col-span-4 tstock-located:[&>dl]:grid-cols-subgrid tstock-located:[&>dl]:border-y-0",
+  "tstock-located:[&>dl>div]:contents tstock-located:[&>dl>div>dt]:sr-only",
+  "tstock-located:[&>dl>div>dd]:min-w-0 tstock-located:[&>dl>div>dd]:max-w-none tstock-located:[&>dl>div>dd]:shrink tstock-located:[&>dl>div>dd]:text-sm tstock-located:[&>dl>div>dd]:font-normal",
+  "tstock-located:[&>dl>div:nth-child(-n+2)>dd]:text-left tstock-located:[&>dl>div:nth-child(4)>dd]:text-left",
+  // An inset keeps the left-aligned Location clear of the right-aligned lbs before it.
+  "tstock-located:[&>dl>div:nth-child(4)>dd]:pl-3",
+].join(" ");
+const LOCATED_NAMES = [...STOCK_NAMES, "Location"];
+
+// The finished stock list's classes in each form: `four` while no location is loaded or none of its stock is
+// on hand, exactly as before locations, and `located` once a location is loaded and the list has items. The
+// classes both forms share are written once in STOCK_BASE; each form adds its own variant's classes. An empty
+// list always takes the four-column form, so its sentence has one set of classes, STOCK_EMPTY.
+const STOCK_EMPTY = "text-base tstock-table:px-4 tstock-table:pb-3";
+const STOCK_BASE = {
+  wrapper: "flex flex-col gap-3",
+  heading: "text-lg font-bold",
+  list: "flex flex-col gap-3",
+  item: "flex flex-col gap-2.5 rounded-card border border-card-border bg-surface px-3.5 py-3",
+  number: "break-words text-base font-bold",
+  header: "hidden items-end border-t border-card-border bg-page py-2 text-xs font-semibold text-ink-secondary",
+};
+const STOCK_LOOK = {
+  four: {
+    wrapper: `${STOCK_BASE.wrapper} tstock-table:gap-0 tstock-table:overflow-hidden tstock-table:rounded-card tstock-table:border tstock-table:border-card-border tstock-table:bg-surface`,
+    heading: `${STOCK_BASE.heading} tstock-table:px-4 tstock-table:py-3`,
+    list: `${STOCK_BASE.list} tstock-table:order-2 tstock-table:gap-0`,
+    item: `${STOCK_BASE.item} tstock-table:grid tstock-table:items-center tstock-table:gap-y-0 tstock-table:rounded-none tstock-table:border-0 tstock-table:border-t tstock-table:py-2.5 ${STOCK_COLUMNS} ${STOCK_CELLS}`,
+    number: `${STOCK_BASE.number} tstock-table:text-sm tstock-table:font-medium`,
+    header: `${STOCK_BASE.header} tstock-table:order-1 tstock-table:grid ${STOCK_COLUMNS}`,
+    names: STOCK_NAMES,
+  },
+  located: {
+    wrapper: `${STOCK_BASE.wrapper} tstock-located:gap-0 tstock-located:overflow-hidden tstock-located:rounded-card tstock-located:border tstock-located:border-card-border tstock-located:bg-surface`,
+    heading: `${STOCK_BASE.heading} tstock-located:px-4 tstock-located:py-3`,
+    list: `${STOCK_BASE.list} tstock-located:order-2 tstock-located:gap-0`,
+    item: `${STOCK_BASE.item} tstock-located:grid tstock-located:items-center tstock-located:gap-y-0 tstock-located:rounded-none tstock-located:border-0 tstock-located:border-t tstock-located:py-2.5 ${LOCATED_COLUMNS} ${LOCATED_CELLS}`,
+    number: `${STOCK_BASE.number} tstock-located:text-sm tstock-located:font-medium`,
+    header: `${STOCK_BASE.header} tstock-located:order-1 tstock-located:grid ${LOCATED_COLUMNS}`,
+    names: LOCATED_NAMES,
+  },
+};
+
+const NO_LOCATION = "No location yet";
+
 // A raw lot's trace: the receipt, the customers and sales its stock reached, and
 // the finished stock still on hand from it. Every value is React text. The lot's heading and its facts
 // list are one white card (CARD_SECTION, CARD_TOP, and the "card-cols" look in facts.tsx draw it); both stay
 // direct children of the section, which is the container named `tracelot`. Customers sits beside "Sales from this lot" where the section is wide (`lot-wide`).
-export function LotTraceView({ number, trace }: { number: string; trace: LotTrace | null }) {
+// Once a location is loaded, the lot's facts end with its Location while it has lbs left, and each finished lot
+// on hand shows its Location; until then the trace shows no location text at all.
+export function LotTraceView({
+  number,
+  trace,
+  locations,
+}: {
+  number: string;
+  trace: LotTrace | null;
+  locations: LotLocations | null;
+}) {
   if (!trace) return <p tabIndex={-1} data-result-focus className="break-words text-base">{`No receipt has lot number ${number}.`}</p>;
   const { lot, customers, hasNoCustomer, sales, finishedStock } = trace;
+  const located = locations?.loaded ? locations : null;
+  // With nothing on hand there is no Location column to fit, so the list keeps its four-column look.
+  const stockLook = located && finishedStock.length > 0 ? STOCK_LOOK.located : STOCK_LOOK.four;
   return (
     <section aria-labelledby="lot-trace-heading" className={`@container/tracelot ${CARD_SECTION}`}>
       <h2
@@ -57,6 +120,8 @@ export function LotTraceView({ number, trace }: { number: string; trace: LotTrac
           ["Weight received", formatWeight(lot.weightLbs)],
           ["Cost per lb", formatCostPerLb(lot.costPerLb)],
           ["Raw on hand", formatWeight(lot.remainingLbs)],
+          // A void receipt also has 0 lbs left, so neither an emptied lot nor a voided one shows where it was.
+          ...(located && lot.remainingLbs > 0 ? [["Location", located.lot ?? NO_LOCATION] as const] : []),
         ]}
       />
       {lot.voidedAt !== null && (
@@ -126,35 +191,30 @@ export function LotTraceView({ number, trace }: { number: string; trace: LotTrac
 
       <div className="@container/tracestock">
         {/* The container cannot style itself, so this div carries the table's card edge. */}
-        <div className="flex flex-col gap-3 tstock-table:gap-0 tstock-table:overflow-hidden tstock-table:rounded-card tstock-table:border tstock-table:border-card-border tstock-table:bg-surface">
-          <h3 className="text-lg font-bold tstock-table:px-4 tstock-table:py-3">Finished stock on hand from this lot</h3>
+        <div className={stockLook.wrapper}>
+          <h3 className={stockLook.heading}>Finished stock on hand from this lot</h3>
           {finishedStock.length === 0 ? (
-            <p className="text-base tstock-table:px-4 tstock-table:pb-3">No finished stock from this lot is on hand.</p>
+            <p className={STOCK_EMPTY}>No finished stock from this lot is on hand.</p>
           ) : (
             <>
-              <ul className="flex flex-col gap-3 tstock-table:order-2 tstock-table:gap-0">
+              <ul className={stockLook.list}>
                 {finishedStock.map((stock) => (
-                  <li
-                    key={stock.batchNumber}
-                    className={`flex flex-col gap-2.5 rounded-card border border-card-border bg-surface px-3.5 py-3 tstock-table:grid tstock-table:items-center tstock-table:gap-y-0 tstock-table:rounded-none tstock-table:border-0 tstock-table:border-t tstock-table:py-2.5 ${STOCK_COLUMNS} ${STOCK_CELLS}`}
-                  >
-                    <h4 className="break-words text-base font-bold tstock-table:text-sm tstock-table:font-medium">{stock.batchNumber}</h4>
+                  <li key={stock.batchNumber} className={stockLook.item}>
+                    <h4 className={stockLook.number}>{stock.batchNumber}</h4>
                     <Facts
                       rows={[
                         ["Product", `${stock.productCode} ${stock.product}`],
                         ["Made", formatDate(stock.producedDate)],
                         ["Lbs on hand", formatWeight(stock.lbsRemaining)],
+                        ...(located ? [["Location", located.finished.get(stock.id) ?? NO_LOCATION] as const] : []),
                       ]}
                     />
                   </li>
                 ))}
               </ul>
-              <div
-                aria-hidden="true"
-                className={`hidden items-end border-t border-card-border bg-page py-2 text-xs font-semibold text-ink-secondary tstock-table:order-1 tstock-table:grid ${STOCK_COLUMNS}`}
-              >
-                {STOCK_NAMES.map((name, index) => (
-                  <span key={name} className={index === 3 ? "text-right" : undefined}>
+              <div aria-hidden="true" className={stockLook.header}>
+                {stockLook.names.map((name, index) => (
+                  <span key={name} className={index === 3 ? "text-right" : index === 4 ? "pl-3" : undefined}>
                     {name}
                   </span>
                 ))}

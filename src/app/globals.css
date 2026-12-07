@@ -252,6 +252,16 @@
   }
 }
 
+/* The same list with its Location column, once a location is loaded: the four columns' tracks, gaps, and
+   padding (about 30.1rem) plus a Location column of at least 8.75rem (8rem of text and its 0.75rem inset)
+   and its gap, so about 39.25rem. The wrapper is the container named tracestock. In rem, no screen
+   gate. While no location is loaded, the list keeps its four columns and tstock-table. */
+@custom-variant tstock-located {
+  @container tracestock (min-width: 39.25rem) {
+    @slot;
+  }
+}
+
 /* The raw lot list ("Receipts of ..."): lot number, received date, vendor, and weight (about 27rem). The
    section is the container named lotlist. In rem, no screen gate. */
 @custom-variant lots-table {
