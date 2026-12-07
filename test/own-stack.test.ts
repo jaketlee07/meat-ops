@@ -239,6 +239,21 @@ describe("Own-stack check, review-nits-2026-12", () => {
     expect(portOf("db")).toBe(STACK_A_DB_PORT);
   });
 
+  it("review-nits-2026-12 AC-0039: refuses a DB_URL that is not a postgresql or postgres URL", () => {
+    const scheme = /DB_URL does not start with postgresql:\/\/ or postgres:\/\//;
+    for (const dbUrl of ["socket://127.0.0.1:54322/tmp", "SOCKET://127.0.0.1:54322/tmp"]) {
+      const message = ownStackRefusal(null, { apiUrl: STACK_A.apiUrl, dbUrl });
+      expectRefusal(message, scheme, dbUrl);
+      expect(message).toBe(
+        "Whatever this folder's supabase/.env names, this run's DB_URL does not start with postgresql:// or postgres://, so Postgres may connect somewhere other than its host and port, and the run cannot confirm which stack it reaches. Refusing to run.",
+      );
+    }
+    // Both allowed schemes, in any case, pass the scheme check; stack A's own ports then pass.
+    for (const dbUrl of ["postgres://127.0.0.1:54322/postgres", "POSTGRES://127.0.0.1:54322/postgres"]) {
+      expect(ownStackRefusal(null, { apiUrl: STACK_A.apiUrl, dbUrl })).toBeNull();
+    }
+  });
+
   it("review-nits-2026-12 AC-0041: refuses a DB_URL that Postgres re-reads, or whose last port is not a plain number, whatever the folder names", () => {
     const strayPercent = /DB_URL has a space or a stray %/;
     const notNumber = /DB_URL has a port value that is not a plain number/;

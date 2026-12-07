@@ -30,9 +30,10 @@ const TABLE_COLUMNS =
 // the lot number in the first column, the vendor and the figures on the date's line. Values read left in the
 // first two columns and right in the figures; no line of the first cell breaks, and any other value breaks
 // inside a word only when nothing else fits. The lot number is the second line, in quiet ink; the vendor spans
-// both lines, so a vendor that wraps onto a second line leaves the lot number directly under its date.
+// both lines, and the second row takes the height a wrapped vendor adds, so the lot number stays directly
+// under its date.
 const FIGURE_CELLS = [
-  "receipt-table:[&>dl]:col-span-5",
+  "receipt-table:[&>dl]:col-span-5 receipt-table:[&>dl]:grid-rows-[auto_1fr]",
   "receipt-table:[&>dl>div:nth-child(-n+3)>dd]:text-left",
   "receipt-table:[&>dl>div:nth-child(-n+2)>dd]:whitespace-nowrap receipt-table:[&>dl>div:nth-child(-n+2)>dd]:break-normal",
   "receipt-table:[&>dl>div:nth-child(1)>dd]:col-start-1 receipt-table:[&>dl>div:nth-child(1)>dd]:row-start-2 receipt-table:[&>dl>div:nth-child(1)>dd]:text-ink-secondary",

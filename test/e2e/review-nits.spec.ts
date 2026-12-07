@@ -23,6 +23,7 @@ import {
   seedReceipt,
   voidButton,
   voidDialog as receiptDialog,
+  NOT_VOIDED as RECEIPT_NOT_VOIDED,
   voidMessage,
 } from "./receiving-page";
 import {
@@ -40,7 +41,6 @@ import {
 } from "./production-page";
 import {
   fixtureWithPrice,
-  holdActionRequests as holdSalesRequests,
   NOT_VOIDED as SALE_NOT_VOIDED,
   openForm as openSales,
   recentItem,
@@ -96,7 +96,7 @@ test.describe("mid-save dialogs", () => {
     await voidButtonOf(page, number).click();
     const dialog = saleDialog(page);
     await dialog.getByLabel("Reason for the void").fill("keyed twice");
-    const hold = await holdSalesRequests(page);
+    const hold = await holdActions(page, "**/sales**");
     await dialog.getByRole("button", { name: "Void sale", exact: true }).click();
     await expect.poll(() => hold.held).toBe(1);
     return { id, number, dialog, hold };
@@ -219,7 +219,7 @@ test.describe("mid-save dialogs", () => {
       hold.release();
     }
     const message = voidMessage(item);
-    await expect(message).toHaveText(/^The receipt wasn't voided\. /);
+    await expect(message).toHaveText(new RegExp(`^${RECEIPT_NOT_VOIDED} `));
     await expect(message).toBeFocused();
     await expect(dialog).toBeHidden();
   });
@@ -247,10 +247,16 @@ test.describe("mid-save dialogs", () => {
       await escapeTwice(page);
       await expect(dialog).toBeHidden();
       await f.save.click({ force: true });
-      if (await checkDialog(page).isVisible()) {
-        await checkDialog(page).getByRole("button", { name: "Save batch" }).click({ force: true });
-      }
       await page.waitForTimeout(SETTLE_MS);
+      // Either the check step stayed shut because the save still waits, or it opened and Save batch
+      // is pressed again; the annotation says which, and neither sends a second request.
+      if (await checkDialog(page).isVisible()) {
+        test.info().annotations.push({ type: "path", description: "check step opened; Save batch pressed again" });
+        await checkDialog(page).getByRole("button", { name: "Save batch" }).click({ force: true });
+        await page.waitForTimeout(SETTLE_MS);
+      } else {
+        test.info().annotations.push({ type: "path", description: "check step stayed shut" });
+      }
       expect(hold.held).toBe(1);
     } finally {
       hold.release();
@@ -294,6 +300,20 @@ test.describe("mid-save dialogs", () => {
   });
 });
 
+// The ten pages the side menu links to, in its order; AC-0016 and AC-0017 both visit them.
+const SIDE_PAGES: ReadonlyArray<readonly [string, string]> = [
+  ["Today", "/"],
+  ["Receiving", "/receiving"],
+  ["Production", "/production"],
+  ["Menu", "/menu"],
+  ["Pricing", "/pricing"],
+  ["Sales", "/sales"],
+  ["Trace", "/trace"],
+  ["Invoices", "/invoices"],
+  ["Ask", "/ask"],
+  ["Alerts", "/alerts"],
+];
+
 // ---- Layout ----
 
 // What each text node under `root` shows: the pieces a line may end after (a space or a hyphen) that
@@ -320,6 +340,16 @@ async function textFit(root: Locator) {
     }
     const edge = node.getBoundingClientRect();
     return { split, left, right, cardLeft: edge.left, cardRight: edge.right, overflow: node.scrollWidth - node.clientWidth };
+  });
+}
+
+// The box around an element's own text (a Range over its contents), as the page shows it.
+async function textBox(node: Locator) {
+  return node.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   });
 }
 
@@ -468,30 +498,20 @@ test.describe("layout", () => {
           return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
         }),
       );
-      const date = await box(dateCell);
-      const lotBox = await box(lotCell);
+      // Where the text sits, not the box: a grid item stretches to its row, and the vendor spans both rows.
+      const date = await textBox(dateCell);
+      const lotBox = await textBox(lotCell);
       expect(Math.abs(lotBox.x - date.x), "the lot number is under its date").toBeLessThanOrEqual(1);
       gaps.push(lotBox.y - (date.y + date.height));
     }
     expect(lines[0]).toBe(1);
     expect(lines[1]).toBeGreaterThanOrEqual(3);
+    test.info().annotations.push({ type: "gaps", description: gaps.map((gap) => gap.toFixed(2)).join(" and ") });
     expect(Math.abs(gaps[1]! - gaps[0]!), "the gap under the date").toBeLessThanOrEqual(1);
   });
 });
 
 test.describe("the parent mark", () => {
-  const SIDE_PAGES = [
-    ["Today", "/"],
-    ["Receiving", "/receiving"],
-    ["Production", "/production"],
-    ["Menu", "/menu"],
-    ["Pricing", "/pricing"],
-    ["Sales", "/sales"],
-    ["Trace", "/trace"],
-    ["Invoices", "/invoices"],
-    ["Ask", "/ask"],
-    ["Alerts", "/alerts"],
-  ] as const;
   const REPORTS_PERIOD = "/reports?from=2026-12-01&to=2026-12-06";
 
   // In each Primary navigation, the side menu's and the phone menu's, the one link with an
@@ -598,18 +618,21 @@ test.describe("the parent mark", () => {
 });
 
 test.describe("titles and the installed name", () => {
-  const SIDE_PAGES: ReadonlyArray<readonly [string, string]> = [
-    ["Today", "/"],
-    ["Receiving", "/receiving"],
-    ["Production", "/production"],
-    ["Menu", "/menu"],
-    ["Pricing", "/pricing"],
-    ["Sales", "/sales"],
-    ["Trace", "/trace"],
-    ["Invoices", "/invoices"],
-    ["Ask", "/ask"],
-    ["Alerts", "/alerts"],
-  ];
+  test.afterEach(async () => {
+    await restoreDailySalesRead();
+  });
+
+  test("AC-0016, AC-0017: the side menu links exactly the pages these checks visit", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    const links = page.locator('aside nav[aria-label="Primary"] a');
+    await expect(links).toHaveCount(SIDE_PAGES.length);
+    const read = await links.evaluateAll((nodes) =>
+      nodes.map((node) => [(node.textContent ?? "").trim(), node.getAttribute("href") ?? ""]),
+    );
+    expect(read).toEqual(SIDE_PAGES.map(([name, href]) => [name, href]));
+  });
+
 
   // Runs `check` on every page AC-0017 names that loads by an address: each page the side menu
   // links to, /reports, the invoice page, /sign-in (signed out), and the not-allowed view (a signed-in
@@ -680,7 +703,7 @@ test.describe("titles and the installed name", () => {
     }
   });
 
-  test("AC-0040: the head of each of those pages holds one apple-mobile-web-app-title meta with the content Meat Ops", async ({
+  test("AC-0040: the head of each of those pages holds one apple-mobile-web-app-title meta with the content Meat Ops and no other web-app meta", async ({
     browser,
     page,
   }) => {
@@ -688,11 +711,18 @@ test.describe("titles and the installed name", () => {
       const metas = on.locator('head meta[name="apple-mobile-web-app-title"]');
       await expect(metas, what).toHaveCount(1);
       await expect(metas, what).toHaveAttribute("content", "Meat Ops");
+      for (const name of ["mobile-web-app-capable", "apple-mobile-web-app-capable", "apple-mobile-web-app-status-bar-style"]) {
+        await expect(on.locator(`head meta[name="${name}"]`), `${what}: no ${name} meta`).toHaveCount(0);
+      }
     });
   });
 });
 
 test.describe("Today after a refused read", () => {
+  test.afterEach(async () => {
+    await restoreDailySalesRead();
+  });
+
   test("AC-0020: with the daily sales read refused Today shows its error view, and Try again shows Today once the read is back", async ({
     page,
   }) => {

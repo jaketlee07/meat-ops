@@ -54,8 +54,10 @@ const MESSAGE_ROW =
   "batch-table:status-has-message:col-span-full batch-table:status-has-message:col-start-1 batch-table:status-has-message:row-start-auto batch-table:status-has-message:justify-start batch-table:status-has-message:pb-2";
 
 // "/lb" is one piece that may start a new line, so a figure too wide for its cell runs onto a second line
-// instead of splitting after the "/" or past the cell. The text is the same.
+// instead of splitting after the "/" or past the cell. The text is the same; a text that does not end in
+// "/lb" is returned as it is.
 function perLb(text: string) {
+  if (!text.endsWith("/lb")) return text;
   return (
     <>
       {text.slice(0, -"/lb".length)}
