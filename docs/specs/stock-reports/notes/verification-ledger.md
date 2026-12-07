@@ -174,3 +174,30 @@ Subject: the fixes since round 1, diffed from round 1's subject rebuilt as a com
 - AC-0038, first run on the rebased head `04d162d`, after the folder check: plain `npm test` on stack A from 08:14 to 08:34 UTC. Vitest passed 1,270 tests in 67 files, and the browser suite passed 1,365 of 1,366 in 18.7 min. The one failure was `test/e2e/receiving.spec.ts:316` ("the form after an AC-0010 refusal of a blank weight meets the page-state checks"), where axe found no `document-title`. That file is `main`'s and outside this branch's diff. Stack A then held 190,364 dead `pg_class` rows, with the Realtime slot 18,355 transactions behind. Alone, `npm run test:e2e -- test/e2e/receiving.spec.ts` passed 66 of 66 in 55.4 s.
 - The slot fix before the final run, after the folder check: 196,223 dead `pg_class` rows with the slot 18,679 transactions behind before it, and 0 dead rows with the new slot 5 transactions behind after it.
 - AC-0038, final run on `13066af`, after the folder check: plain `npm test` on stack A passed on 2026-12-07 from 08:36 to 08:59 UTC: 1,270 Vitest tests in 67 files and 1,366 browser tests in 21.8 min. `receiving.spec.ts:316` passed both alone and in this run, so its first-run failure was a flake.
+
+## Close-out (2026-12-07)
+
+PR #74 merged at 2026-12-07T16:52:32Z (10:52 in America/Chicago) as `847c662`. Each Durable Outputs row was read against `main` at `034ab13`:
+
+- The reads: `SYSTEM-SPEC.md` §4 has the `raw_cost_report(p_from, p_to)` entry. It names the two dates, all twelve columns, the products it lists (each active raw product and any with a period receipt, in code order), the receipts it counts (not voided, received in the period, at current weight and cost), and the tie rule (the latest by received date, then entry order). That matches `supabase/migrations/20261207064920_raw_cost_report.sql`.
+- The money figures: `docs/costing.md` names `raw_cost_report` in its opening list of functions and `test/raw-cost-report.test.ts` in its list of suites. Its "Cost paid over a period" section gives the average paid's formula, rounded to 4 places, and AC-0004's worked example.
+- The screens: the overview's `src/app/` row names `/reports`, what it shows, its date defaults, its refusal message, Today marked in the menu with the urgent banner and the "Alerts couldn't be checked." line still shown, the "Reports" link on Today, the empty texts, its error view, and the print rule that covers the invoice and the report.
+- The database and access: the `supabase/migrations/` row and all four rows of the Access model's table name `raw_cost_report`, which runs as the caller and writes nothing, with EXECUTE granted to `authenticated` only, operators allowed, and every other caller refused.
+- The data layer: the `src/lib/` row names `reports.ts`, with `reportPeriod`, the period check, and `getRawCostReport`, the complete read page by page.
+- The test suites: the `test/` row names `raw-cost-report.test.ts` and `reports.test.ts`, and the `test/e2e/` row names `reports.spec.ts` and its page object `reports-page.ts`.
+- Decision record: each choice is current behavior in its home, and the four reasons are stated there. The function and the tie rule are in the §4 entry, the receipt count is there too, the average paid is in `docs/costing.md` (its 90-day measure), and the banner and the line are in the overview's `src/app/` row.
+- Accepted risk: the intent still holds the "Owner's choice" line and the `validation_hook` in De-risk.
+- Delivery coordination: the navigator's record query shows `spec:stock-reports` under `intent:stock-reports` with no delivery diagnostic.
+
+The open Assumptions have homes. The Defaulted labels and texts are the code's and its tests'. The hosted push is covered by `hosted-real-data-load` and the overview's "The hosted project". The business owner's own meaning of the range is in the intent's Unresolved questions. The missing experience-design pack is a tooling gap that leaves no product fact to keep. The accepted risk is in the intent's De-risk section. The base-commit assumption ended with the merge. The intent's Delivery questions now point to where each was settled.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+
+- Two items went to a new Draft intent, `docs/product/intents/stock-reports-review-nits.md`, for a later review-nits clean-up (they are outside the `review-nits-2026-12` cut): the `test/e2e/` row's error-view sentence (delta review, Nit 3), and `getRawCostReport` as a fourth paged read (Nit 4).
+- Round 1's frontend Nit 3, Today's `aria-current="page"` on `/reports`, was already in `docs/product/intents/sale-invoice-review-nits.md`, which names `/reports`. Nothing was added.
+- A report of past counts and write-offs (Nit 5): the stock-reports intent's Boundary now says it is a follow-on of that intent once the owner asks, as `lot-count-and-write-off` already says. Recording them stays with `lot-count-and-write-off`.
+- The first full run's one failure, `test/e2e/receiving.spec.ts:316`, went into `docs/product/intents/local-stack-catalog-bloat.md` as a dated sighting.
+
+The intent is Fulfilled with its closure record. Its validation hook, its 90-day measure, and the by-hand check stay open in the intent. `docs/lifecycle/stock-reports.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-stock-reports` stays until 2027-01-06. Its ignored `.context/reviews/stock-reports-build/` and `.context/reviews/rebase-35c81e4/` hold the review reports this ledger cites. It goes at the day-30 review.
