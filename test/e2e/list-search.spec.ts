@@ -1139,6 +1139,7 @@ test.describe("Row actions on found rows", () => {
       expect(recorded.open.controls).toEqual([
         expect.stringMatching(new RegExp(`^button "Void lot ${oldest}": Void `)),
         expect.stringMatching(new RegExp(`^button "Correct lot ${oldest}": Correct `)),
+        expect.stringMatching(new RegExp(`^button "Adjust lot ${oldest}": Adjust `)),
       ]);
       expect(recorded.closed.lines).toEqual(["Voided", "entered twice"]);
       expect(recorded.closed.controls).toEqual([]);

@@ -389,7 +389,7 @@ test.describe("saving", () => {
     await expect(f.notes).toHaveValue("");
 
     // Both receipts are untouched, so the list adds a Void and a Correct button for each.
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust", "button Void", "button Correct", "button Adjust"]);
   });
 
   test("AC-0014 and AC-0067: a first receipt shows 0 lbs, None yet, and No price yet before", async ({ page }) => {
@@ -466,7 +466,7 @@ test.describe("saving", () => {
 
     await expect(f.result.getByRole("heading", { name: "Receipt saved" })).toBeFocused();
     await expect(beforeAfter(f.result, /^On hand/)).toHaveText(["100,000.125 lbs", "300,000.375 lbs"]);
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust", "button Void", "button Correct", "button Adjust"]);
   });
 
   test("AC-0018: pressing Save again while a save is pending writes no second lot", async ({ page }) => {
@@ -731,8 +731,11 @@ test.describe("recent receipts", () => {
       ...FORM_AND_SEARCH,
       "button Void",
       "button Correct",
+      "button Adjust",
       "button Correct",
+      "button Adjust",
       "button Correct",
+      "button Adjust",
     ]);
   });
 });
@@ -949,7 +952,7 @@ test.describe("voiding", () => {
     await expect(item.getByText("Voided", { exact: true })).toHaveCount(0);
 
     // The list after the refusal: the message is in the page, the dialog is closed.
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust"]);
   });
 });
 
@@ -975,7 +978,7 @@ test.describe("voiding when the connection drops", () => {
     await expect(factValue(f.region, "On hand")).toHaveText("1,000 lbs");
     expect(await lotState(id)).toEqual(before);
     expect(await voidMarks()).toBe(0);
-    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct"]);
+    expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, "button Void", "button Correct", "button Adjust"]);
   });
 });
 

@@ -198,6 +198,25 @@ export async function getLatestCorrectionReason(client: TypedClient, lotId: stri
   return data[0]?.reason ?? null;
 }
 
+export interface LotAdjustment {
+  reason: string;
+  note: string | null;
+}
+
+// The reason and note of the lot's latest adjustment (the highest stock_seq), or
+// null when the lot has none. Read after an adjustment, so the panel shows what was written.
+export async function getLatestAdjustment(client: TypedClient, lotId: string): Promise<LotAdjustment | null> {
+  const { data, error } = await client
+    .from("lot_adjustments")
+    .select("reason, note")
+    .eq("lot_id", lotId)
+    .order("stock_seq", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(`getLatestAdjustment failed: ${error.message}`);
+  const row = data[0];
+  return row ? { reason: row.reason, note: row.note } : null;
+}
+
 // Every batch made from the lot, reversed or not, in draw order. A lot feeds a
 // few batches, so the 1,000-row cap never applies.
 export async function listBatchesMadeFrom(client: TypedClient, lotId: string): Promise<BatchMadeFrom[]> {

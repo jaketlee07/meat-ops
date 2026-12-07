@@ -80,6 +80,13 @@ export default async function setup(): Promise<void> {
       );
       if (!invoice.rows[0]?.granted) await pg.query(`grant select on table public.${relation} to authenticated`);
     }
+    // The adjust tests withdraw these two: lot_adjustments in AC-0049's read-after-the-write test, lots in AC-0063's before-write test.
+    const lots = await pg.query<{ granted: boolean }>("select has_table_privilege('authenticated', 'public.lots', 'select') as granted");
+    if (!lots.rows[0]?.granted) await pg.query("grant select on table public.lots to authenticated");
+    const adjustments = await pg.query<{ granted: boolean }>(
+      "select has_table_privilege('authenticated', 'public.lot_adjustments', 'select') as granted",
+    );
+    if (!adjustments.rows[0]?.granted) await pg.query("grant select on table public.lot_adjustments to authenticated");
     await pg.query(
       "insert into private.operators(user_id) select unnest($1::uuid[]) on conflict (user_id) do nothing",
       [[operatorId, passwordOperatorId]],

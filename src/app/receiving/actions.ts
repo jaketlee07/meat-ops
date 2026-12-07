@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { AdjustmentFields } from "../../lib/adjustment-input";
 import type { CorrectionFields } from "../../lib/correction-input";
-import { actionFailureLogLine, correctionFailureMessage } from "../../lib/failures";
+import { actionFailureLogLine, adjustmentFailureMessage, correctionFailureMessage } from "../../lib/failures";
 import { parseReceiptForm } from "../../lib/receipt-input";
 import {
+  getLatestAdjustment,
   getLatestCorrectionReason,
   getLotFigures,
   getStock,
@@ -14,10 +16,16 @@ import {
   listRawProducts,
   listVendors,
 } from "../../lib/receiving";
-import { correctReceipt as correctReceiptCall, receiveLot, voidReceipt as voidReceiptCall } from "../../lib/rpc";
+import {
+  adjustLot as adjustLotCall,
+  correctReceipt as correctReceiptCall,
+  receiveLot,
+  voidReceipt as voidReceiptCall,
+} from "../../lib/rpc";
 import type { TypedClient } from "../../lib/supabase";
 import { checkCaller } from "../_server/caller";
 import { type CallerOutcome } from "../sales/save-sale";
+import { decideAdjustment, type AdjustmentSnapshot, type AdjustmentState } from "./adjust-lot";
 import { decideCorrection, type CorrectionSnapshot, type CorrectionState } from "./correct-receipt";
 import { readFields, readRecheck } from "./form-fields";
 import {
@@ -28,6 +36,7 @@ import {
   type VoidState,
 } from "./save-receipt";
 
+export type { AdjustmentState } from "./adjust-lot";
 export type { CorrectionState } from "./correct-receipt";
 export type { SaveState, Totals, VoidState } from "./save-receipt";
 
@@ -155,5 +164,52 @@ export async function correctReceipt(lotId: string, fields: CorrectionFields): P
   // A render that follows a failed read would swap the list for the error page
   // and lose the panel, so revalidate only once the details loaded.
   if (state.status === "corrected" && state.details) revalidatePath("/receiving");
+  return state;
+}
+
+async function adjustmentSnapshot(client: TypedClient, productId: string): Promise<Omit<AdjustmentSnapshot, "lot">> {
+  const [stock, prices] = await Promise.all([getStock(client, productId), listFinishedPrices(client, productId)]);
+  return { stock, prices };
+}
+
+// Records a count or a write-off on one lot. The lot id is bound to the action
+// where the list renders and the fields come from the dialog; a request can
+// carry any value for either, so both are caller input. The decision
+// (adjust-lot.ts) settles the caller first, runs the field rules, reads the
+// figures, calls adjust_lot, and reads the figures again; every figure is the
+// database's. Nothing here may reject: a rejected action would unmount the list.
+export async function adjustLot(lotId: string, fields: AdjustmentFields): Promise<AdjustmentState> {
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  let state: AdjustmentState;
+  try {
+    state = await decideAdjustment(
+      text(lotId),
+      { lbs: text(fields?.lbs), reason: text(fields?.reason), note: text(fields?.note) },
+      {
+        caller,
+        readBefore: async (client, id) => {
+          const lot = await getLotFigures(client, id);
+          return lot ? { lot, ...(await adjustmentSnapshot(client, lot.productId)) } : null;
+        },
+        write: (client, id, input) => adjustLotCall(client, { lotId: id, ...input }),
+        readAfter: async (client, written) => {
+          const [lot, rest, adjustment] = await Promise.all([
+            getLotFigures(client, written.id),
+            adjustmentSnapshot(client, written.product_id),
+            getLatestAdjustment(client, written.id),
+          ]);
+          if (!lot) throw new Error("getLotFigures found no row for the adjusted lot");
+          if (!adjustment) throw new Error("getLatestAdjustment found no row for the adjusted lot");
+          return { lot, ...rest, reason: adjustment.reason, note: adjustment.note };
+        },
+      },
+    );
+  } catch (error) {
+    console.error(actionFailureLogLine("adjustLot", "before-write", error));
+    return { status: "refused", message: adjustmentFailureMessage(error, "before-write") };
+  }
+  // A render that follows a failed read would swap the list for the error page
+  // and lose the panel, so revalidate only once the details loaded.
+  if (state.status === "adjusted" && state.details) revalidatePath("/receiving");
   return state;
 }
