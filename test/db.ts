@@ -43,6 +43,7 @@ const MASTER_DATA_SQL = `
 truncate
   import_draft_lines, import_drafts,
   sale_items, sales, customers,
+  lot_moves, locations,
   finished_goods, production_batch_lots, production_batches,
   lot_adjustments, receipt_corrections, lots, inventory_balances,
   product_fees, products, fee_types, vendors, business_details,
@@ -125,6 +126,12 @@ export async function query<R extends QueryResultRow = QueryResultRow>(
   return rows;
 }
 
+// A made-up location, written through pg as master data is. Returns its id.
+export async function insertLocation(name: string): Promise<string> {
+  const [row] = await query<{ id: string }>("insert into public.locations(name) values ($1) returning id", [name]);
+  return String(row!.id);
+}
+
 // ---- Operation calls ----
 //
 // One definition of each operation call. The same call goes to the signed-in
@@ -154,7 +161,8 @@ export type OperationName =
   | "dismiss_alert"
   | "apply_alert_price"
   | "start_digest"
-  | "finish_digest";
+  | "finish_digest"
+  | "move_lot";
 
 export interface OpCall {
   fn: OperationName;
@@ -205,6 +213,9 @@ const PARAM_TYPES: Record<string, string> = {
   p_batch_number: "text",
   p_from: "date",
   p_to: "date",
+  p_kind: "text",
+  p_stock_id: "uuid",
+  p_location_id: "uuid",
 };
 
 export const receiveCall = (
@@ -288,6 +299,12 @@ export const correctCall = (
 export const reverseCall = (batchId: string, reason: string | null = "entered twice"): OpCall => ({
   fn: "reverse_batch",
   args: { p_batch_id: batchId, p_reason: reason },
+});
+
+// kind is "raw" for a lots id or "finished" for a finished_goods id.
+export const moveCall = (kind: string | null, stockId: string, locationId: string | null): OpCall => ({
+  fn: "move_lot",
+  args: { p_kind: kind, p_stock_id: stockId, p_location_id: locationId },
 });
 
 export interface SqlCall {

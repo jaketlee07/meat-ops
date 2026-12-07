@@ -520,6 +520,24 @@ export type Database = {
         }
         Relationships: []
       }
+      locations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       lot_adjustments: {
         Row: {
           adjusted_at: string
@@ -557,6 +575,68 @@ export type Database = {
             columns: ["lot_id"]
             isOneToOne: false
             referencedRelation: "lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lot_moves: {
+        Row: {
+          finished_goods_id: string | null
+          from_location_id: string | null
+          id: string
+          lot_id: string | null
+          move_seq: number
+          moved_at: string
+          moved_by: string | null
+          to_location_id: string
+        }
+        Insert: {
+          finished_goods_id?: string | null
+          from_location_id?: string | null
+          id?: string
+          lot_id?: string | null
+          move_seq?: never
+          moved_at?: string
+          moved_by?: string | null
+          to_location_id: string
+        }
+        Update: {
+          finished_goods_id?: string | null
+          from_location_id?: string | null
+          id?: string
+          lot_id?: string | null
+          move_seq?: never
+          moved_at?: string
+          moved_by?: string | null
+          to_location_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lot_moves_finished_goods_id_fkey"
+            columns: ["finished_goods_id"]
+            isOneToOne: false
+            referencedRelation: "finished_goods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lot_moves_from_location_id_fkey"
+            columns: ["from_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lot_moves_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lot_moves_to_location_id_fkey"
+            columns: ["to_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
             referencedColumns: ["id"]
           },
         ]
@@ -1227,6 +1307,24 @@ export type Database = {
         }
         Relationships: []
       }
+      v_location_stock: {
+        Row: {
+          lbs: number | null
+          location: string | null
+          location_id: string | null
+          product_id: string | null
+        }
+        Relationships: []
+      }
+      v_lot_locations: {
+        Row: {
+          kind: string | null
+          location: string | null
+          location_id: string | null
+          stock_id: string | null
+        }
+        Relationships: []
+      }
       v_product_pricing: {
         Row: {
           below_target: boolean | null
@@ -1337,6 +1435,8 @@ export type Database = {
           draw_rank: number | null
           kind: string | null
           lbs_left: number | null
+          location: string | null
+          location_id: string | null
           number: string | null
           product_id: string | null
           stock_date: string | null
@@ -1593,6 +1693,25 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "alert_digests"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      move_lot: {
+        Args: { p_kind: string; p_location_id: string; p_stock_id: string }
+        Returns: {
+          finished_goods_id: string | null
+          from_location_id: string | null
+          id: string
+          lot_id: string | null
+          move_seq: number
+          moved_at: string
+          moved_by: string | null
+          to_location_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "lot_moves"
           isOneToOne: true
           isSetofReturn: false
         }

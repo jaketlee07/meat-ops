@@ -362,13 +362,31 @@ export function reversalFailureMessage(error: unknown, stage: FailureStage): str
   return refusalMessage(NOT_REVERSED, error, code);
 }
 
-// Every server action whose failures are logged: the receiving actions, the correction, adjustment, and reversal actions, saveBatch, the sale actions, the three pricing change actions, saveLaborRate, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
+// Moves (lot-locations AC-0035, AC-0037, AC-0038, AC-0046).
+export const NOT_MOVED = "The move wasn't saved.";
+// AC-0038: the write call got no answer from the database, so the move may have happened.
+// The page also shows it when its request to the move action fails (AC-0046).
+export const MOVE_UNKNOWN = "The move may have been saved. Reload this page to check it.";
+// AC-0038: the session ended after the page loaded.
+export const MOVE_SIGNED_OUT = "You're signed out. Sign in again to save this move.";
+// AC-0035: Move pressed with no location chosen.
+export const CHOOSE_LOCATION = "Choose a location.";
+
+export function moveFailureMessage(error: unknown, stage: FailureStage): string {
+  if (stage === "before-write") return `${NOT_MOVED} ${TRY_AGAIN}`;
+  const code = codeOf(error);
+  if (code === "") return MOVE_UNKNOWN;
+  return refusalMessage(NOT_MOVED, error, code);
+}
+
+// Every server action whose failures are logged: the receiving actions, the correction, adjustment, and reversal actions, moveLot, saveBatch, the sale actions, the three pricing change actions, saveLaborRate, the three alert actions, readInvoice, saveDraft, discardDraft, askQuestion, and lookUpAnswer.
 export type LoggedAction =
   | "saveReceipt"
   | "voidReceipt"
   | "correctReceipt"
   | "adjustLot"
   | "reverseBatch"
+  | "moveLot"
   | "saveBatch"
   | "saveSale"
   | "voidSale"
