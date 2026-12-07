@@ -52,14 +52,17 @@ function deps(overrides: Partial<AdjustmentDeps<null>> = {}): AdjustmentDeps<nul
 // An engine refusal as the rpc layer raises it.
 const refused = (text: string, code = "P0001") => new RpcError(`adjustLot failed: adjust_lot: ${text}`, code);
 
-const OTHER_LEVELS = ["warn", "info", "log", "debug"] as const;
+type ConsoleMethods = Record<string, (...args: unknown[]) => void>;
+const CONSOLE = console as unknown as ConsoleMethods;
+// Every console method but error: trace, dir, table, assert, and the rest write to the log too.
+const OTHER_METHODS = Object.keys(console).filter((name) => name !== "error" && typeof CONSOLE[name] === "function");
 
 // Runs the decision with every console method spied and returns the state and every logged line.
 // A log is one string through console.error: any other method, a second argument, or the note
 // in any argument fails the case.
 async function decide(overrides: Partial<AdjustmentDeps<null>>, typed = fields) {
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  const others = OTHER_LEVELS.map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
+  const others = OTHER_METHODS.map((name) => vi.spyOn(CONSOLE, name).mockImplementation(() => {}));
   const spies = [errors, ...others];
   try {
     const state = await decideAdjustment("lot-b", typed, deps(overrides));
@@ -76,6 +79,10 @@ async function decide(overrides: Partial<AdjustmentDeps<null>>, typed = fields) 
     for (const spy of spies) spy.mockRestore();
   }
 }
+
+it("the log check spies on the console methods that write beside console.error", () => {
+  expect(OTHER_METHODS).toEqual(expect.arrayContaining(["warn", "info", "log", "debug", "trace", "dir", "table", "assert"]));
+});
 
 describe("AC-0045, AC-0046, AC-0047: the caller is settled before any read or write", () => {
   it("an ended session is told to sign in again, and nothing is logged", async () => {

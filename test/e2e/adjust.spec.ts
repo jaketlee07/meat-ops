@@ -658,7 +658,7 @@ test.describe("while a save waits", () => {
       await dialog.getByRole("button", { name: "Save adjustment" }).click();
       await lock.waiting("adjust_lot");
       // In Chromium a second Escape with nothing between closes the dialog mid-save. No read goes
-      // between them: Playwright runs each read as a user gesture, which keeps the dialog open once more.
+      // between them: in the probes, a Playwright read between the first two left the dialog open after the second.
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
