@@ -3,7 +3,7 @@
 - **Slug:** lot-location-at-entry
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Parent intent:** capability:warehouse-locations
@@ -92,7 +92,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`lot-location-at-entry` (spec, now):** Receiving's New receipt, the invoice review's Save receipts, and Production's batch form each offer an optional Location field, never required and never pre-filled. `receive_lot`, `confirm_import_draft`, and `produce_batch` each take an optional location. When one is given, the new lot's first move is recorded with it, from no location to the one picked. Left blank, each save records exactly what it records today, and the lot shows "No location yet".
+- **`lot-location-at-entry` (spec, shipped in PR #84, merged 2026-12-07):** Receiving's New receipt, the invoice review's Save receipts, and Production's batch form each offer an optional Location field, never required and never pre-filled. `receive_lot`, `confirm_import_draft`, and `produce_batch` each take an optional location. When one is given, the new lot's first move is recorded with it, from no location to the one picked. Left blank, each save records exactly what it records today, and the lot shows "No location yet".
 
 ### Decomposition decisions
 
@@ -127,13 +127,20 @@ The coordinating session (meat-ops-69) made the first two on the owner's delegat
   - the expected lock order above;
   - how the invoice review carries one location to `confirm_import_draft`.
 - **Delivery questions:**
-  - What does each form show while no location has been loaded: no field, or a field with nothing to pick?
-  - Where does the field sit on Receiving and on the invoice review? On Production it comes last.
-  - Do the results after a save (Receipt saved, the invoice save, Batch saved) show the location given?
-  - A location id that does not exist: which refusal, and in what order against each operation's existing refusals?
-  - Where does the developer's read for the kill line live: lots entered in the 2 weeks with no `lot_moves` row, split by the form that entered them? `lot-locations` keeps its history query in the overview's Access model.
-  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7).
+  - What does each form show while no location has been loaded: no field, or a field with nothing to pick? Settled by the coordinating session (meat-ops-69) on the owner's delegation, 2026-12-07: no field. A form shows its Location select only while at least one location is loaded (the `src/app/` row of `docs/architecture/overview.md`).
+  - Where does the field sit on Receiving and on the invoice review? On Production it comes last. Settled the same way: after Notes on Receiving, after the last line on the invoice review, and after Crew hours on Production, labelled "Location (optional)" with "No location yet" first and chosen, and set back to "No location yet" after a save on Receiving and Production (the same row).
+  - Do the results after a save (Receipt saved, the invoice save, Batch saved) show the location given? Settled the same way: yes. Receipt saved and the invoice's Saved receipts show a Location fact, Batch saved a Location line, and Production's "Check this batch" step a Location row (the same row).
+  - A location id that does not exist: which refusal, and in what order against each operation's existing refusals? Settled the same way: the form refuses it before any write, after the caller check and the form's own rules, with "That location doesn't exist. Reload to see the latest locations." after the form's lead sentence. Each operation refuses it after its existing checks and before its first lock (`SYSTEM-SPEC.md` §5, "Receive raw" and "Produce a batch", and the overview's Write path).
+  - Where does the developer's read for the kill line live: lots entered in the 2 weeks with no `lot_moves` row, split by the form that entered them? `lot-locations` keeps its history query in the overview's Access model. Settled the same way: the overview's Access model, after the `lot_moves` paragraph, gives the query, which counts for a window the lots each form entered, how many got their first location with the save, and how many have no `lot_moves` row.
+  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7). The developer approved the hosted push on 2026-12-07, `20261207190448_lot_location_at_entry.sql` among the waiting migrations after `lot-locations`' two. It is carried out separately, and its record lands in the overview's "The hosted project".
 - **Provenance:** intent `lot-location-at-entry`, split from `lot-locations` under `capability:warehouse-locations` on 2026-12-07, from owner notes pasted in chat (revision 2026-12-06, authority transferred to the repository).
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #84, merged as `8c3c631` on 2026-12-07 (America/Chicago); `docs/specs/lot-location-at-entry/spec.md`, Shipped, the intent's one delivery; its verification ledger's lock probes, three full runs, four implementation review rounds, rebase onto `40fb943`, and close-out section; the navigator's record query, which shows `spec:lot-location-at-entry` under this intent with no delivery diagnostic.
+- **Still open after closure:** the kill line in De-risk's `validation_hook`, read at the parent's spot check, still decides this slice. Both slices the 2 weeks wait on, `lot-locations` and this one, shipped on 2026-12-07. Real use needs the migrations on the hosted project and the real locations, which the developer loads there afterwards. The developer approved the hosted push on 2026-12-07; it is carried out separately, and its record lands in the overview's "The hosted project".
+- **Follow-ons:** `lot-location-at-entry-review-nits` (Draft) holds the review leftovers. The parent `warehouse-locations` stays Draft as the home of the 2-week spot check.
 
 ## Source
 
