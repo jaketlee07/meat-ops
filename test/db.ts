@@ -218,37 +218,53 @@ const PARAM_TYPES: Record<string, string> = {
   p_location_id: "uuid",
 };
 
+// An undefined location leaves the argument out, so the function's default applies.
+const withLocation = (call: OpCall, location: string | null | undefined): OpCall => {
+  if (location !== undefined) call.args.p_location_id = location;
+  return call;
+};
+
 export const receiveCall = (
   product: string,
   vendor: string | null,
   weight: Arg,
   cost: Arg,
   received = "2026-05-12",
-): OpCall => ({
-  fn: "receive_lot",
-  args: {
-    p_product_id: product,
-    p_vendor_id: vendor,
-    p_weight_lbs: weight,
-    p_unit_cost: cost,
-    p_received: received,
-  },
-});
+  location?: string | null,
+): OpCall =>
+  withLocation(
+    {
+      fn: "receive_lot",
+      args: {
+        p_product_id: product,
+        p_vendor_id: vendor,
+        p_weight_lbs: weight,
+        p_unit_cost: cost,
+        p_received: received,
+      },
+    },
+    location,
+  );
 
 export const produceCall = (
   product: string,
   rawLbs: Arg,
   finishedLbs: Arg = null,
   date = "2026-05-20",
-): OpCall => ({
-  fn: "produce_batch",
-  args: {
-    p_finished_product_id: product,
-    p_raw_lbs_in: rawLbs,
-    p_finished_lbs_out: finishedLbs,
-    p_production_date: date,
-  },
-});
+  location?: string | null,
+): OpCall =>
+  withLocation(
+    {
+      fn: "produce_batch",
+      args: {
+        p_finished_product_id: product,
+        p_raw_lbs_in: rawLbs,
+        p_finished_lbs_out: finishedLbs,
+        p_production_date: date,
+      },
+    },
+    location,
+  );
 
 // The reference batch's call with a crew. An undefined size or hours leaves that
 // argument out, so the function's default applies.
@@ -670,6 +686,57 @@ export async function raceCallsBehindLock(
     if (holding) await holder.query("rollback").catch(() => undefined);
     holder.release();
     await Promise.all(sessions.map((x) => closeSession(x, clean)));
+  }
+}
+
+// Lock order. A holder takes `holdSql` (one row lock) in an open transaction,
+// and `call` starts on an operator session and is seen waiting on it. Returns
+// the relations the waiting backend holds a RowShareLock or RowExclusiveLock
+// on, read before the holder rolls back. The call is rolled back too.
+export async function relationsHeldWhileWaiting(holdSql: string, call: OpCall): Promise<string[]> {
+  const expect = await loadExpect();
+  const holder = await pool.connect();
+  const session = await pool.connect();
+  try {
+    await holder.query("begin");
+    await holder.query(holdSql);
+    await session.query("begin");
+    await session.query("set local role authenticated");
+    await session.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ role: "authenticated", sub: await getOperatorId() }),
+    ]);
+    const pid = Number((await session.query("select pg_backend_pid() as pid")).rows[0].pid);
+    const sql = sqlOf(call);
+    const pending = session.query(sql.text, sql.values).then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+    let waiting = false;
+    for (let i = 0; i < 200 && !waiting; i++) {
+      const { rows } = await pool.query(
+        "select 1 from pg_stat_activity where pid = $1 and wait_event_type = 'Lock'",
+        [pid],
+      );
+      waiting = rows.length > 0;
+      if (!waiting) await sleep(15);
+    }
+    expect(waiting, `${call.fn} was seen waiting`).toBe(true);
+    const { rows } = await pool.query(
+      `select distinct c.relname
+       from pg_locks l join pg_class c on c.oid = l.relation
+       where l.pid = $1 and l.locktype = 'relation' and l.granted
+         and l.mode in ('RowShareLock', 'RowExclusiveLock')
+       order by 1`,
+      [pid],
+    );
+    await holder.query("rollback");
+    expect(await pending, `${call.fn} finished after the holder rolled back`).toBeUndefined();
+    return rows.map((r) => String(r.relname));
+  } finally {
+    await holder.query("rollback").catch(() => undefined);
+    await session.query("rollback").catch(() => undefined);
+    holder.release();
+    session.release();
   }
 }
 

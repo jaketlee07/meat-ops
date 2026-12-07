@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { listLocations } from "../../lib/home";
 import {
   getStock,
   listActiveRawProducts,
@@ -39,9 +40,10 @@ export default async function ReceivingPage({
   // user who is not on the allowlist gets the not-allowed page.
   if (!(await isOperator(supabase))) return <NotAllowed />;
 
-  const [products, vendors, query] = await Promise.all([
+  const [products, vendors, locations, query] = await Promise.all([
     listActiveRawProducts(supabase),
     listVendors(supabase),
+    listLocations(supabase),
     searchParams,
   ]);
   const requested = typeof query.product === "string" ? query.product : "";
@@ -71,6 +73,7 @@ export default async function ReceivingPage({
       <ReceiptForm
         products={products.map(({ code, description, species }) => ({ code, description, species }))}
         vendors={vendors}
+        locations={locations}
         urlCode={requested}
         regionCode={selected?.code ?? null}
         region={region}

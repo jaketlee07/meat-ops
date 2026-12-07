@@ -12,7 +12,9 @@ import {
   PHOTO_NOT_LOADED,
   RECEIPTS_UNKNOWN,
 } from "../../lib/failures";
+import type { Location } from "../../lib/home";
 import type { Draft } from "../../lib/invoices";
+import { LOCATION_FIELD } from "../../lib/location-input";
 import { discardDraft, saveDraft, type DiscardState, type SaveState } from "./actions";
 import { deviceToday } from "./form-fields";
 import { SavedResult, savedSentence } from "./saved-result";
@@ -26,18 +28,22 @@ import {
   type LineInput,
 } from "./save-draft";
 import { DATE_BOX, IconBox, LABEL, SELECT_BOX } from "../form-parts";
+import { LocationField } from "../location-field";
 
 interface Props {
   draft: Draft;
   // The pickers: the active raw products in code order and the vendors in name order.
   products: ReadonlyArray<{ id: string; code: string; description: string }>;
   vendors: ReadonlyArray<{ id: string; name: string }>;
+  // Every location, by name. With none, the review has no Location field.
+  locations: Location[];
 }
 
 type ReviewState = SaveState | DiscardState;
 // `release` clears the page's press guard once the action settles, whatever its outcome.
 type Press = (
-  | { kind: "save"; draftId: string; today: string; lines: LineInput[] }
+  // `location` is the Location select's value, "" for "No location yet".
+  | { kind: "save"; draftId: string; today: string; lines: LineInput[]; location: string }
   | { kind: "discard"; draftId: string }
 ) & { release: () => void };
 
@@ -76,7 +82,9 @@ async function run(_previous: ReviewState, press: Press): Promise<ReviewState> {
     if (press.kind === "discard") return await discardDraft(discardFormData(press.draftId));
     const refusal = checkSave(press.lines, press.today);
     if (refusal) return refusal;
-    return await saveDraft(saveFormData(press));
+    const formData = saveFormData(press);
+    if (press.location !== "") formData.set(LOCATION_FIELD, press.location);
+    return await saveDraft(formData);
   } catch {
     return { status: "refused", message: press.kind === "save" ? RECEIPTS_UNKNOWN : DISCARD_UNKNOWN };
   } finally {
@@ -150,7 +158,7 @@ function Photo({ draftId }: { draftId: string }) {
   );
 }
 
-export function DraftReview({ draft, products, vendors }: Props) {
+export function DraftReview({ draft, products, vendors, locations }: Props) {
   // A drafted picker value that is no longer in a list starts on "Choose ...".
   const initial: LineInput[] = draft.lines.map((line) => ({
     id: line.id,
@@ -163,6 +171,8 @@ export function DraftReview({ draft, products, vendors }: Props) {
   }));
   const [startedBlank] = useState(initial);
   const [lines, setLines] = useState(initial);
+  // One location for every lot the draft saves: a location id, or "" for "No location yet".
+  const [location, setLocation] = useState("");
   const [state, dispatch, pending] = useActionState(run, IDLE);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const discardedRef = useRef<HTMLParagraphElement>(null);
@@ -210,7 +220,9 @@ export function DraftReview({ draft, products, vendors }: Props) {
     const release = () => {
       pressRef.current = false;
     };
-    startTransition(() => dispatch({ kind: "save", draftId: draft.id, today: deviceToday(), lines, release }));
+    startTransition(() =>
+      dispatch({ kind: "save", draftId: draft.id, today: deviceToday(), lines, location, release }),
+    );
   }
 
   function discard() {
@@ -426,6 +438,16 @@ export function DraftReview({ draft, products, vendors }: Props) {
                   </fieldset>
                 );
               })}
+
+              {locations.length > 0 && (
+                <LocationField
+                  id="draft-location"
+                  value={location}
+                  onChange={setLocation}
+                  locations={locations}
+                  spacing="mt-1.5"
+                />
+              )}
 
               {/* The live region is in the page before it has text, so a refusal is announced. */}
               <div

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { AdjustmentFields } from "../../lib/adjustment-input";
 import type { CorrectionFields } from "../../lib/correction-input";
 import { actionFailureLogLine, adjustmentFailureMessage, correctionFailureMessage } from "../../lib/failures";
+import { listLocations } from "../../lib/home";
+import { readLocation } from "../../lib/location-input";
 import { parseReceiptForm } from "../../lib/receipt-input";
 import {
   getLatestAdjustment,
@@ -71,26 +73,32 @@ async function readBeforeWrite(supabase: TypedClient, formData: FormData): Promi
 // The decision (save-receipt.ts) settles the caller first, then the form rules,
 // then calls the engine with the signed-in session; this wires the real calls.
 export async function saveReceipt(formData: FormData): Promise<SaveState> {
-  const state = await decideReceiptSave(formData, {
-    caller,
-    readBefore: readBeforeWrite,
-    write: (client, { product, input }) =>
-      receiveLot(client, {
-        productId: product.id,
-        vendorId: input.vendorId,
-        weightLbs: input.weightLbs,
-        unitCost: input.unitCost,
-        received: input.receivedDate,
-        notes: input.notes,
-      }),
-    readAfter: async (client, { product }) => {
-      const [stockAfter, pricesAfter] = await Promise.all([
-        getStock(client, product.id),
-        listFinishedPrices(client, product.id),
-      ]);
-      return { stockAfter, pricesAfter };
+  const state = await decideReceiptSave(
+    formData,
+    {
+      caller,
+      readBefore: readBeforeWrite,
+      listLocations,
+      write: (client, { product, input }, locationId) =>
+        receiveLot(client, {
+          productId: product.id,
+          vendorId: input.vendorId,
+          weightLbs: input.weightLbs,
+          unitCost: input.unitCost,
+          received: input.receivedDate,
+          notes: input.notes,
+          locationId,
+        }),
+      readAfter: async (client, { product }) => {
+        const [stockAfter, pricesAfter] = await Promise.all([
+          getStock(client, product.id),
+          listFinishedPrices(client, product.id),
+        ]);
+        return { stockAfter, pricesAfter };
+      },
     },
-  });
+    readLocation(formData),
+  );
   // A page render that follows a failed read would swap the form for the error
   // page and lose this panel, so the page is revalidated only once the totals
   // loaded. Otherwise the panel keeps the lot and says to reload.

@@ -71,6 +71,7 @@ export function ResultPanel({
               ["Received", formatDate(state.lot.receivedDate)],
               ["Weight", formatWeight(state.lot.weightLbs)],
               ["Cost per lb", formatCostPerLb(state.lot.unitCost)],
+              ...(state.location === undefined ? [] : [["Location", state.location] as const]),
             ]}
           />
           {voided ? (

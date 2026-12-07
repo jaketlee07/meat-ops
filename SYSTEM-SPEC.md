@@ -79,7 +79,7 @@ processing fees (cutting, freezing, overhead, and so on) remain per-lb.
 
 - inventory_balances: product_id (pk, fk products, raw products only), qty_on_hand (lbs), moving_avg_cost (per lb), updated_at. This is the authoritative rolling average used for forward pricing. It is the stock-on-hand average: the value of the lbs still on hand divided by those lbs, rounded to 4 decimals. When no lbs are on hand it is the zero-stock average that docs/costing.md gives.
 - lots: id, lot_number (unique, human readable), product_id (fk products, a raw product), vendor_id (fk vendors), received_date, weight_lbs (as received), unit_cost (per lb, the true price paid), remaining_lbs (depletes as production consumes it), notes, created_at, receipt_seq (insertion order, breaks ties between lots with the same received_date), prior_avg_cost (the product's moving_avg_cost just before this lot was received), voided_at and void_reason (both set or both empty), corrected_unit_cost and corrected_weight_lbs (the values of the latest correction, empty on a lot never corrected), and current_unit_cost and current_weight_lbs (generated: the corrected value, or the recorded one when there is none). A lot is both the cost record and the traceability anchor. vendor_id is required. unit_cost, weight_lbs, product_id, vendor_id, received_date, lot_number, and prior_avg_cost are immutable once written; a database trigger refuses any change to them. Remaining lbs run from 0 to current_weight_lbs. Every reader that costs or weighs a lot reads the current columns.
-- lot_moves: id, lot_id (fk lots) or finished_goods_id (fk finished_goods), exactly one of the two, from_location_id (fk locations, empty for a lot's first move), to_location_id (fk locations), moved_by (the user who moved it, empty for a move a database login made), moved_at, move_seq (insertion order; the latest move has the highest number). One row per move_lot call. A lot's location is the one its latest move names, and a lot never moved has none. A move is never changed or deleted, and it changes no lbs and no cost.
+- lot_moves: id, lot_id (fk lots) or finished_goods_id (fk finished_goods), exactly one of the two, from_location_id (fk locations, empty for a lot's first move), to_location_id (fk locations), moved_by (the user who moved it, empty for a move a database login made), moved_at, move_seq (insertion order; the latest move has the highest number). One row per move_lot call, and one for each lot saved with a location: receive raw and produce a batch, and a confirmed invoice draft through receive raw, write the new lot's first move in the same transaction. A lot's location is the one its latest move names, and a lot never moved has none. A move is never changed or deleted, and it changes no lbs and no cost.
 
 ### Production
 
@@ -148,17 +148,22 @@ or lot state and refuses a call that no longer fits (a shortfall, or a lot alrea
 
 ### Receive raw
 
-Input: raw product, vendor, weight in lbs, unit cost per lb, received date.
+Input: raw product, vendor, weight in lbs, unit cost per lb, received date, and an
+optional location.
 Behavior: creates a new lot at the given true cost, then rolls the product's moving
 average forward using a weighted average of existing on-hand value and the new
 receipt. Guarantees: the new lot's unit_cost is permanent and is never overwritten
 by later, pricier receipts; on-hand quantity equals the sum of remaining lot lbs. The
 new lot records the average from just before it arrived (its prior_avg_cost).
+Given a location, it refuses one that does not exist before it takes any lock, and
+records the new lot's first move, to that location, in the same transaction. The move
+changes no lbs and no cost. With no location, the lot has none until it is moved.
 
 ### Produce a batch
 
 Input: finished product, raw lbs to consume, optional measured finished lbs out,
-production date, and an optional crew: crew size and crew hours, both or neither.
+production date, an optional crew (crew size and crew hours, both or neither), and an
+optional location for the finished lot.
 Behavior: consumes raw lots oldest-first (FIFO), records exactly which lots and how
 many lbs from each, applies shrink to compute finished lbs out (raw lbs times one
 minus shrink, unless a measured yield is given), sums the true cost of the lots
@@ -172,6 +177,10 @@ the place of the product's labor fee for that batch, and is added after the raw 
 the other fees are rounded. The batch keeps the crew, the rate, and its crew labor. With
 no crew, or no rate set, the batch is costed as above with all its processing fees; a
 crew given with no rate is kept with no rate and no crew labor.
+Given a location, it refuses one that does not exist before it takes any lock, and
+records the finished lot's first move, to that location, in the same transaction. The
+move changes no lbs and no cost. With no location, the finished lot has none until it is
+moved.
 
 ### Record a sale
 

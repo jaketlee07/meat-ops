@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BACK_TO_INVOICES, NO_DRAFT } from "../../lib/failures";
+import { listLocations } from "../../lib/home";
 import { getDraft, isUuid, listWaitingDrafts, readCatalog } from "../../lib/invoices";
 import { isOperator } from "../../lib/rpc";
 import { createSessionClient } from "../_server/session";
@@ -29,8 +30,11 @@ export default async function InvoicesPage({
   if (typeof query.draft === "string") {
     // A malformed id is never sent to the database.
     const draft = isUuid(query.draft) ? await getDraft(supabase, query.draft) : null;
-    // Only a waiting draft's pickers are shown, so only it reads the catalog.
-    const catalog = draft?.status === "pending" ? await readCatalog(supabase) : { products: [], vendors: [] };
+    // Only a waiting draft's pickers are shown, so only it reads the catalog and the locations.
+    const [catalog, locations] =
+      draft?.status === "pending"
+        ? await Promise.all([readCatalog(supabase), listLocations(supabase)])
+        : [{ products: [], vendors: [] }, []];
     return (
       <PageShell title="Invoices" current="invoices" fullWidth>
         <Link
@@ -44,7 +48,13 @@ export default async function InvoicesPage({
             Draft review
           </h2>
           {draft ? (
-            <DraftReview key={draft.id} draft={draft} products={catalog.products} vendors={catalog.vendors} />
+            <DraftReview
+              key={draft.id}
+              draft={draft}
+              products={catalog.products}
+              vendors={catalog.vendors}
+              locations={locations}
+            />
           ) : (
             <>
               <p className="text-base">{NO_DRAFT}</p>

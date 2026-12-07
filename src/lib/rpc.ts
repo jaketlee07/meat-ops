@@ -38,7 +38,14 @@ export interface ReceiveLotInput {
   received?: string;
   lotNumber?: string;
   notes?: string;
+  // The new lot's first location. Left out or null, it is not sent.
+  locationId?: string | null;
 }
+
+// p_location_id is sent only with a location, so a call without one sends what
+// it sent before lot-location-at-entry.
+const locationArg = (locationId: string | null | undefined) =>
+  locationId == null ? {} : { p_location_id: locationId };
 
 export async function receiveLot(client: TypedClient, input: ReceiveLotInput): Promise<Lot> {
   const { data, error } = await client.rpc("receive_lot", {
@@ -49,6 +56,7 @@ export async function receiveLot(client: TypedClient, input: ReceiveLotInput): P
     p_received: input.received,
     p_lot_number: input.lotNumber,
     p_notes: input.notes,
+    ...locationArg(input.locationId),
   });
   if (error) throw rpcError("receiveLot", error);
   return data as Lot;
@@ -64,6 +72,8 @@ export interface ProduceBatchInput {
   // The crew that worked the batch; both or neither.
   crewSize?: number;
   crewHours?: number;
+  // The finished lot's first location. Left out or null, it is not sent.
+  locationId?: string | null;
 }
 
 export async function produceBatch(
@@ -79,6 +89,7 @@ export async function produceBatch(
     p_notes: input.notes,
     p_crew_size: input.crewSize,
     p_crew_hours: input.crewHours,
+    ...locationArg(input.locationId),
   });
   if (error) throw rpcError("produceBatch", error);
   return data as ProductionBatch;
@@ -362,11 +373,12 @@ export interface ConfirmLine {
   receivedDate: string;
 }
 
-// The new lots, in line order.
+// The new lots, in line order. One location, when given, goes to every lot.
 export async function confirmImportDraft(
   client: TypedClient,
   draftId: string,
   lines: readonly ConfirmLine[],
+  locationId: string | null = null,
 ): Promise<Lot[]> {
   const { data, error } = await client.rpc("confirm_import_draft", {
     p_draft_id: draftId,
@@ -378,6 +390,7 @@ export async function confirmImportDraft(
       unit_cost: line.unitCost,
       received_date: line.receivedDate,
     })),
+    ...locationArg(locationId),
   });
   if (error) throw rpcError("confirmImportDraft", error);
   return data as Lot[];

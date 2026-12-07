@@ -7,8 +7,11 @@ import {
   logMessage,
   NOT_ALLOWED,
   NOT_SAVED_BATCH,
+  UNKNOWN_LOCATION,
   type FailureStage,
 } from "../../lib/failures";
+import type { Location } from "../../lib/home";
+import { postedLocation } from "../../lib/location-input";
 import type { BatchCrew, FinishedLot, FinishedProduct, LotUsed } from "../../lib/production";
 import type { ProductStock } from "../../lib/receiving";
 import type { ProductionBatch } from "../../lib/rpc";
@@ -42,7 +45,8 @@ export type SaveState =
   // The caller or the database refused the save; the message says why.
   | { status: "refused"; message: string }
   // Totals are null only when the batch is written but the reads after it failed.
-  | { status: "saved"; batch: SavedBatch; totals: Totals | null };
+  // The location's name is there only when the batch was saved with one.
+  | { status: "saved"; batch: SavedBatch; totals: Totals | null; location?: string };
 
 export type CallerOutcome<C> =
   | { status: "operator"; client: C }
@@ -65,7 +69,9 @@ export interface AfterWrite {
 export interface SaveDeps<C> {
   caller: () => Promise<CallerOutcome<C>>;
   readBefore: (client: C, fields: BatchFields) => Promise<BeforeWrite>;
-  write: (client: C, before: ReadyToWrite) => Promise<ProductionBatch>;
+  // Read only when a location value was posted.
+  listLocations: (client: C) => Promise<Location[]>;
+  write: (client: C, before: ReadyToWrite, locationId: string | null) => Promise<ProductionBatch>;
   readAfter: (client: C, batch: ProductionBatch, before: ReadyToWrite) => Promise<AfterWrite>;
 }
 
@@ -77,9 +83,14 @@ function failed(error: unknown, stage: FailureStage): SaveState {
 }
 
 // Settles who is calling first, then the form rules and the reads before the
-// write, then the write, then the reads after it. A write that returned is a
-// save even if the reads after it fail.
-export async function decideSave<C>(fields: BatchFields, deps: SaveDeps<C>): Promise<SaveState> {
+// write, then the posted location, then the write, then the reads after it. A
+// write that returned is a save even if the reads after it fail. `locationValue`
+// is the posted location (readLocation), null when none was chosen.
+export async function decideSave<C>(
+  fields: BatchFields,
+  deps: SaveDeps<C>,
+  locationValue: string | null = null,
+): Promise<SaveState> {
   const caller = await deps.caller();
   if (caller.status === "ended") return { status: "refused", message: SIGNED_OUT };
   if (caller.status === "not-operator") {
@@ -96,9 +107,19 @@ export async function decideSave<C>(fields: BatchFields, deps: SaveDeps<C>): Pro
   }
   if (!before.ok) return { status: "invalid", fieldErrors: before.errors };
 
+  // A stale or forged value is refused here, with no write call.
+  let location: Location | null | "unknown";
+  try {
+    location = await postedLocation(locationValue, () => deps.listLocations(client));
+  } catch (error) {
+    return failed(error, "before-write");
+  }
+  if (location === "unknown") return { status: "refused", message: `${NOT_SAVED_BATCH} ${UNKNOWN_LOCATION}` };
+  const named = location ? { location: location.name } : {};
+
   let batch: ProductionBatch;
   try {
-    const written = await deps.write(client, before);
+    const written = await deps.write(client, before, location?.id ?? null);
     // A write that resolves with no row is a write with no answer (AC-0035).
     if (!written) throw new Error("the write returned no batch");
     batch = written;
@@ -135,10 +156,11 @@ export async function decideSave<C>(fields: BatchFields, deps: SaveDeps<C>): Pro
         finishedLot: after.finishedLot,
         stock: { before: stockView(before.stockBefore), after: stockView(after.stockAfter) },
       },
+      ...named,
     };
   } catch (error) {
     // The error's message only: the log must hold no row data.
     console.error(`saveBatch: reading the totals after the write failed: ${logMessage(error)}`);
-    return { status: "saved", batch: saved, totals: null };
+    return { status: "saved", batch: saved, totals: null, ...named };
   }
 }

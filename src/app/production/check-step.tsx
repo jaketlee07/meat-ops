@@ -15,6 +15,8 @@ export interface CheckedProduct {
 interface Props {
   input: BatchInput;
   product: CheckedProduct;
+  // The Location row's text, or null when the form has no Location field.
+  location: string | null;
   saving: boolean;
   // Go back, Escape, or any other close of the dialog.
   onClose: () => void;
@@ -26,7 +28,7 @@ interface Props {
 // comes first in the dialog, so it is the first stop for Tab and takes focus
 // when the dialog opens. The parent closes the step by unmounting it once the
 // save has answered.
-export function CheckStep({ input, product, saving, onClose, onConfirm }: Props) {
+export function CheckStep({ input, product, location, saving, onClose, onConfirm }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingId = useId();
   const factsId = useId();
@@ -81,6 +83,7 @@ export function CheckStep({ input, product, saving, onClose, onConfirm }: Props)
               ["Production date", formatDate(input.productionDate)],
               ["Finished lbs", finished],
               ["Crew", crewText(input.crew?.size ?? null, input.crew?.hours ?? null)],
+              ...(location === null ? [] : [["Location", location] as const]),
             ]}
           />
         </div>

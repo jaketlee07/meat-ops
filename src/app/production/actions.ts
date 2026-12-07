@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { parseBatchForm } from "../../lib/batch-input";
 import { actionFailureLogLine, batchSaveFailureMessage, logMessage, reversalFailureMessage } from "../../lib/failures";
+import { listLocations } from "../../lib/home";
+import { readLocation } from "../../lib/location-input";
 import { getFinishedLot, listFinishedProducts, listLotsUsed, listSalesVoidedBy } from "../../lib/production";
 import { getStock } from "../../lib/receiving";
 import { produceBatch, reverseBatch as reverseBatchCall } from "../../lib/rpc";
@@ -29,38 +31,44 @@ async function caller(): Promise<CallerOutcome<TypedClient>> {
 export async function saveBatch(formData: FormData): Promise<SaveState> {
   let state: SaveState;
   try {
-    state = await decideSave(readFields(formData), {
-      caller,
-      readBefore: async (client, fields) => {
-        const products = await listFinishedProducts(client);
-        const byCode = new Map(products.map((product) => [product.code, product]));
-        const parsed = parseBatchForm(fields, new Set(byCode.keys()));
-        if (!parsed.ok) return { ok: false, errors: parsed.errors };
-        const product = byCode.get(parsed.value.productCode);
-        // Unreachable while the parse takes these codes. The message holds no form text, because it reaches the log.
-        if (!product) throw new Error("parseBatchForm accepted a code that is not in the product list");
-        if (!product.raw) throw new Error("the finished product has no raw input");
-        return { ok: true, input: parsed.value, product, stockBefore: await getStock(client, product.raw.id) };
+    state = await decideSave(
+      readFields(formData),
+      {
+        caller,
+        readBefore: async (client, fields) => {
+          const products = await listFinishedProducts(client);
+          const byCode = new Map(products.map((product) => [product.code, product]));
+          const parsed = parseBatchForm(fields, new Set(byCode.keys()));
+          if (!parsed.ok) return { ok: false, errors: parsed.errors };
+          const product = byCode.get(parsed.value.productCode);
+          // Unreachable while the parse takes these codes. The message holds no form text, because it reaches the log.
+          if (!product) throw new Error("parseBatchForm accepted a code that is not in the product list");
+          if (!product.raw) throw new Error("the finished product has no raw input");
+          return { ok: true, input: parsed.value, product, stockBefore: await getStock(client, product.raw.id) };
+        },
+        listLocations,
+        write: (client, { input, product }, locationId) =>
+          produceBatch(client, {
+            finishedProductId: product.id,
+            rawLbsIn: input.rawLbs,
+            finishedLbsOut: input.finishedLbs,
+            productionDate: input.productionDate,
+            notes: input.notes,
+            crewSize: input.crew?.size,
+            crewHours: input.crew?.hours,
+            locationId,
+          }),
+        readAfter: async (client, batch, { product }) => {
+          const [lotsUsed, finishedLot, stockAfter] = await Promise.all([
+            listLotsUsed(client, batch.id),
+            getFinishedLot(client, batch.id),
+            getStock(client, product.raw?.id ?? ""),
+          ]);
+          return { lotsUsed, finishedLot, stockAfter };
+        },
       },
-      write: (client, { input, product }) =>
-        produceBatch(client, {
-          finishedProductId: product.id,
-          rawLbsIn: input.rawLbs,
-          finishedLbsOut: input.finishedLbs,
-          productionDate: input.productionDate,
-          notes: input.notes,
-          crewSize: input.crew?.size,
-          crewHours: input.crew?.hours,
-        }),
-      readAfter: async (client, batch, { product }) => {
-        const [lotsUsed, finishedLot, stockAfter] = await Promise.all([
-          listLotsUsed(client, batch.id),
-          getFinishedLot(client, batch.id),
-          getStock(client, product.raw?.id ?? ""),
-        ]);
-        return { lotsUsed, finishedLot, stockAfter };
-      },
-    });
+      readLocation(formData),
+    );
   } catch (error) {
     console.error(`saveBatch failed unexpectedly: ${logMessage(error)}`);
     return { status: "refused", message: batchSaveFailureMessage(error, "before-write") };

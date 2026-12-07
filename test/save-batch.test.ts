@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { decideSave, type SaveDeps } from "../src/app/production/save-batch.js";
 
 const validFields = {
@@ -24,6 +24,7 @@ it("AC-0034: a read before the write fails, so nothing is written", async () => 
     readBefore: async () => {
       throw new Error("listFinishedProducts failed: fetch failed");
     },
+    listLocations: unreachable,
     write: async () => {
       wrote = true;
       return unreachable();
@@ -101,6 +102,7 @@ function spyDeps(caller: SaveDeps<null>["caller"]) {
       calls.push("readBefore");
       return ready();
     },
+    listLocations: unreachable,
     write: async () => {
       calls.push("write");
       return batch(1540);
@@ -268,4 +270,68 @@ it("labor-cost-per-batch: the crew typed in the fields reaches the write through
     { label: "Crew labor", value: "$0.4000/lb at $20.00/hr" },
     { label: "Cost per finished lb", value: "$2.6318/lb" },
   ]);
+});
+
+// ---- lot-location-at-entry: the posted location ----
+
+const COOLER_A = { id: "c0a1b2c3-0000-4000-8000-00000000000a", name: "Cooler A" };
+
+function locationDeps(listLocations: SaveDeps<null>["listLocations"]) {
+  const { calls, deps } = spyDeps(async () => ({ status: "operator", client: null }));
+  const writes: Array<string | null> = [];
+  deps.listLocations = async (client) => {
+    calls.push("listLocations");
+    return listLocations(client);
+  };
+  deps.write = async (_client, _before, locationId) => {
+    calls.push("write");
+    writes.push(locationId);
+    return batch(1540);
+  };
+  return { calls, writes, deps };
+}
+
+it("lot-location-at-entry AC-0021: a location value the list does not hold, an id or not, is refused with no write call", async () => {
+  for (const value of ["9f1c2a9e-0b7d-4c2e-9a51-3d8e7f40b2c6", "not an id"]) {
+    const { calls, deps } = locationDeps(async () => [COOLER_A]);
+    expect(await decideSave(validFields, deps, value)).toEqual({
+      status: "refused",
+      message: "The batch wasn't saved. That location doesn't exist. Reload to see the latest locations.",
+    });
+    expect(calls).toEqual(["readBefore", "listLocations"]);
+  }
+});
+
+it("lot-location-at-entry AC-0017: a held location reaches the write with its id, and the batch result lists it after Cost per finished lb", async () => {
+  const { calls, writes, deps } = locationDeps(async () => [COOLER_A]);
+  const state = saved(await decideSave(validFields, deps, COOLER_A.id));
+  expect(calls).toEqual(["readBefore", "listLocations", "write", "readAfter"]);
+  expect(writes).toEqual([COOLER_A.id]);
+  expect(state.location).toBe("Cooler A");
+  const view = resultView(state);
+  expect(view.lines.at(-1)).toEqual({ label: "Location", value: "Cooler A" });
+  expect(view.lines.at(-2)?.label).toBe("Cost per finished lb");
+});
+
+it("lot-location-at-entry: a blank location reads no list, reaches the write with none, and saves with no location", async () => {
+  const { calls, writes, deps } = locationDeps(unreachable);
+  const state = saved(await decideSave(validFields, deps, null));
+  expect(calls).toEqual(["readBefore", "write", "readAfter"]);
+  expect(writes).toEqual([null]);
+  expect(state).not.toHaveProperty("location");
+  expect(resultView(state).lines.map((line) => line.label)).not.toContain("Location");
+});
+
+it("lot-location-at-entry: a location list read that fails is a before-write failure, with no write call", async () => {
+  const { calls, deps } = locationDeps(async () => {
+    throw new Error("listLocations failed: fetch failed");
+  });
+  const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    expect(await decideSave(validFields, deps, COOLER_A.id)).toEqual({ status: "refused", message: TRY_AGAIN });
+    expect(spy).toHaveBeenCalledWith("saveBatch failed at before-write: listLocations failed: fetch failed");
+  } finally {
+    spy.mockRestore();
+  }
+  expect(calls).toEqual(["readBefore", "listLocations"]);
 });

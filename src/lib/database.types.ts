@@ -1544,7 +1544,7 @@ export type Database = {
       }
       check_operator: { Args: never; Returns: undefined }
       confirm_import_draft: {
-        Args: { p_draft_id: string; p_lines: Json }
+        Args: { p_draft_id: string; p_lines: Json; p_location_id?: string }
         Returns: {
           corrected_unit_cost: number | null
           corrected_weight_lbs: number | null
@@ -1737,6 +1737,7 @@ export type Database = {
           p_crew_size?: number
           p_finished_lbs_out?: number
           p_finished_product_id: string
+          p_location_id?: string
           p_notes?: string
           p_production_date?: string
           p_raw_lbs_in: number
@@ -1787,6 +1788,7 @@ export type Database = {
       }
       receive_lot: {
         Args: {
+          p_location_id?: string
           p_lot_number?: string
           p_notes?: string
           p_product_id: string

@@ -54,6 +54,7 @@ export function resultView(state: Extract<SaveState, { status: "saved" }>): Resu
     { label: "Crew", value: crewText(batch.crewSize, batch.crewHours) },
     { label: "Crew labor", value: crewLaborText(batch) },
     { label: "Cost per finished lb", value: formatCostPerLb(batch.costPerFinishedLb) },
+    ...(state.location === undefined ? [] : [{ label: "Location", value: state.location }]),
   ];
   if (!totals) return { heading: "Batch saved", lines, sections: null, notice: TOTALS_UNAVAILABLE };
   return {
