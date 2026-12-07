@@ -117,3 +117,37 @@ Each Durable Outputs row, read against the migration and the code:
 - adversarial-reviewer and frontend-reviewer: both Clean with a Not checked section. Both adjudications are Clean, with every note refuted as settled or outside the contract. Files: `3-post-gates-*-raw.md` and `3-post-gates-*-adjudication.md`.
 - Final full run, `E2E_PORT=3200 npm test` at 8cc349e, after the folder check: pass. Vitest 1,172 tests in 61 files, then the browser suite 1,296 tests (14.5 min). The whole run took 917 s. `pg_class` held 705 rows.
 - Every finding from rounds 1 to 3 has a disposition. The current reviews are clean. `lint-spec-status`, `lint-graph-pointers --base-ref origin/main`, and `lint-priority-field` pass. Each of AC-0001 to AC-0032 is checked against the proof recorded above. Spec status is Shipped, and plan status is Done.
+
+## Close-out (2026-12-07)
+
+PR #72 merged at 2026-12-07T06:24:26Z (00:24 in America/Chicago) as `44597c5`. Each Durable Outputs row was read against `main` at `cb43764`:
+
+- The views: `SYSTEM-SPEC.md` §4 lists `v_stock_lots` with its twelve columns, the rows it holds (lbs left above 0), `draw_rank`'s order, and its agreement with `v_stock_on_hand` and `v_stock_value`.
+- The money figures: `docs/costing.md`'s opening lists name `v_stock_lots` and `test/stock-lots.test.ts`. Its stock value section gives a lot's value as `lbs_left × cost_per_lb`, says the values add up per kind to `raw_value` and `finished_value`, and gives AC-0003's example (1,008, 900, and 810.5944).
+- The screens: the overview's `src/app/` row names Today's five sections in order, "Stock by lot" last, and what it shows: the groups, the lines and labels, "Used next", the note, the empty text, and the table and card looks.
+- The database and access: the `supabase/migrations/` row and the Access model both name `v_stock_lots`, `security_invoker`, and its grants. The Access model lists ten views, and the migrations create ten.
+- The data layer: the `src/lib/` row names `listStockLots`, its pages of 500 and their order, and that `readAllPages` takes each caller's key and label.
+- Accepted risks: the `src/lib/` row states the paging gap past 500 lots, and the `src/app/` row states the ledger's order, each as current behavior accepted by the owner on 2026-12-06.
+- The test suites: the `test/` row names `stock-lots.test.ts`, and the `test/e2e/` row names `stock-by-lot.spec.ts`.
+- Decision record: the `src/app/` row states the owner's choices as current behavior: the section's place, every lot shown, "Used next", and the note's text. The follow-on is the intent `lot-count-and-write-off`.
+- Delivery coordination: the navigator's record query shows `spec:stock-by-batch` under `intent:stock-by-batch` with no delivery diagnostic.
+
+The open Assumptions have homes: the hosted push in the overview's "The hosted project" section, and how many lots a busy product carries in the intent's handoff. The intent's Delivery questions now point to where each was settled, with the hosted push still open.
+
+`design.md` is Superseded by the overview, which holds every fact it decided that still holds. The lot-locations work, not yet on `main`, will extend `v_stock_lots`. So the overview does not mention it yet, and the intent's closure record notes it instead.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+
+- Three items went to a new Draft intent, `docs/product/intents/stock-by-batch-review-nits.md`:
+  - the vendor name's left or right alignment in the card look (frontend, round 1, finding 2);
+  - the three copies of the paged-read wrapper (quality, round 1, finding 3);
+  - the unmeasured fit on other system fonts and of a $10,000,000.00 Value under text spacing (frontend, rounds 2 and 3, Not checked).
+- Left with no follow-on:
+  - Quality round 1 finding 2, which noted that no test pins the table look. The round 1 text-spacing test now proves the table look shows at 1280 px before it measures.
+  - Quality round 1 finding 4: renaming a label fails AC-0018's test and the exact value count.
+  - Quality round 1 finding 5: only the sorted read reaches `groupsOf`.
+  - Safari with VoiceOver: an app-wide gap, since every list in the app uses the same pattern and the suite runs in Chromium only.
+
+The intent is Fulfilled with its closure record. Its cooler spot check and 90-day measure stay open in the intent. `docs/lifecycle/stock-by-batch.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-stock-by-batch` stays until 2027-01-06: its ignored `.context/reviews/3e8c7c1d-2f72-4e46-9fdb-5308e3965356/` holds the review reports this ledger cites. It goes at the day-30 review.

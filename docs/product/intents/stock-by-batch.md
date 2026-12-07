@@ -3,7 +3,7 @@
 - **Slug:** stock-by-batch
 - **Level:** feature
 - **Owner:** jaketlee07
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Scale:** app
 - **Maturity:** brownfield
 - **Related intents:** intent:stock-reports, intent:lot-count-and-write-off, capability:batch-stages-and-scanning, capability:warehouse-locations
@@ -91,7 +91,7 @@ validation_hook:
 
 ## Decomposition
 
-- **`stock-by-batch` (spec, now):** on the Today page, the owner sees every raw lot and finished batch that still holds stock, grouped by product. Each one shows its lot or batch number, vendor (raw only), date, lbs left, cost per lb, value at cost, and its place in the order the ledger uses it. The lbs add up to each product's Stock on hand figure, and the values add up to the stock value tiles.
+- **`stock-by-batch` (spec, shipped in PR #72, merged 2026-12-07):** on the Today page, the owner sees every raw lot and finished batch that still holds stock, grouped by product. Each one shows its lot or batch number, vendor (raw only), date, lbs left, cost per lb, value at cost, and its place in the order the ledger uses it. The lbs add up to each product's Stock on hand figure, and the values add up to the stock value tiles.
 
 ### Decomposition decisions
 
@@ -119,11 +119,19 @@ validation_hook:
   - Above 500 lots, a save that lands between two page reads can hide one lot and show one out-of-date lot until the next reload.
   - The list shows the order the ledger uses, which matches the cooler only after a count.
 - **Delivery questions:**
-  - Where on Today does the list sit: inside Stock on hand under each product, or in a section of its own?
-  - How does the list stay readable when a product holds many lots? How many lots a busy product carries is still unknown.
-  - What words tell the owner the list shows the ledger's order, without claiming it matches the cooler or calling any lot too old?
-  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7).
+  - Where on Today does the list sit: inside Stock on hand under each product, or in a section of its own? Settled by the owner on 2026-12-06: a fifth section of its own, "Stock by lot", after Stock on hand and below it across the page (the `src/app/` row of `docs/architecture/overview.md`).
+  - How does the list stay readable when a product holds many lots? Settled by the owner on 2026-12-06: every lot shows, grouped by product, with no paging or filter control. How many lots a busy product carries is still unknown until the real data loads.
+  - What words tell the owner the list shows the ledger's order, without claiming it matches the cooler or calling any lot too old? Settled by the owner on 2026-12-06: the note "Oldest first, the order batches and sales use stock. It matches the cooler only after a count." and the tag "Used next" on each product's first line.
+  - When does the migration reach the hosted project? That needs the owner's approval (AGENTS.md hard rule 7). Still open: it goes with the next approved push, as the overview's "The hosted project" section describes.
 - **Provenance:** intent `stock-by-batch`, from owner notes pasted in chat (revision 2026-12-06, authority transferred to the repository).
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #72, merged as `44597c5` on 2026-12-07 (America/Chicago); `docs/specs/stock-by-batch/spec.md`, Shipped, the intent's one delivery; its verification ledger's full runs, three review rounds, and close-out section; the navigator's record query, which shows `spec:stock-by-batch` under this intent with no delivery diagnostic.
+- **Still open after closure:** the cooler spot check in De-risk still decides the bet once the real data loads, and the 90-day write-off measure starts once `lot-count-and-write-off` ships.
+- **Coming change:** the lot-locations work, being built on 2026-12-07 and not yet on `main`, extends `v_stock_lots`. Once it merges, the overview holds the view's shape. `docs/specs/stock-by-batch/design.md` is Superseded and is not the last word on it.
+- **Follow-ons:** `lot-count-and-write-off` (the page that records counts and write-offs); `stock-by-batch-review-nits` (Draft) holds the review leftovers.
 
 ## Source
 
