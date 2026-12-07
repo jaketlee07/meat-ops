@@ -166,3 +166,22 @@ Base: `main` at `cb43764`. The spec depends on lot-locations, approved at `aa101
 - The 18 criteria are ticked, the spec is Shipped, and the plan is Done.
 - `lint-spec-status.py` is clean (2 of 34 specs changed against `origin/main`). `lint-graph-pointers.py --base-ref origin/main` finds 0 violations in 2 artifacts. `lint-priority-field.py` passes. `dispatch.py --captured` shows nothing active, ready, or blocked.
 - The navigator's record query for `intent:trace-lot-location` places `spec:trace-lot-location` under it as a direct delivery, with no delivery diagnostic.
+
+## Close-out (2026-12-07)
+
+PR #82 merged at 2026-12-07T19:03:13Z (13:03 in America/Chicago) as `23d45f0`. Each Durable Outputs row was read against `main` at `23d45f0`:
+
+- Views: the `v_lot_locations` entry in `SYSTEM-SPEC.md` §4 says a raw lot's trace on Trace reads it. In `src/`, `getLotLocations` in `src/lib/trace.ts` reads it, and only `src/app/trace/page.tsx` calls that read.
+- Screens: the overview's `src/app/` row names the Location fact after "Raw on hand" for a lot with lbs left and none for a lot with no lbs left, the seven-pair places, the Location column with a location loaded and stock on hand, its 0.75rem inset and the 39.25rem `tstock-located` switch, the four-column look and 31rem switch kept otherwise, and no location text while `locations` holds no row. That matches `src/app/trace/lot-trace.tsx`, `CARD_COLS_SEVEN` in `src/app/facts.tsx`, and `src/app/globals.css`.
+- Data layer: the `src/lib/` row names `getLotLocations` beside `getLotTrace`, and says Ask's lot answer reads `getLotTrace` alone.
+- Test suites: the `test/` row names `trace-locations.test.ts`, and the `test/e2e/` row names `trace-locations.spec.ts`. Its `look-checks.ts` list names all nine importing files and what each imports.
+- Decision record: the intent's Decomposition decisions hold the 2026-12-07 choices, and the overview's `src/app/` row states them as current behavior. The row also holds the two build calls the coordinating session (meat-ops-69) confirmed on 2026-12-07: an empty finished stock list keeps the four-column look, and the Location column has its inset and the 39.25rem switch.
+- Delivery coordination: the navigator's record query shows `spec:trace-lot-location` under `intent:trace-lot-location` with no delivery diagnostic.
+
+The open Assumptions have homes. The missing experience-design pack is a tooling gap that leaves no product fact to keep. How many finished lots one raw lot feeds stays unknown until the real data loads. The intent's De-risk names that unknown, and the browser suite checks the list's layout with long names at every width.
+
+What the reviews set aside: nothing. Every finding from the four spec-stage rounds and the two implementation rounds was repaired, the shaping advisories were resolved, and no finding went to adjudication. No run in the build had a flaky failure: the two failures in T2's first run were defects, repaired. So there is no review-nits intent.
+
+The intent is Fulfilled with its closure record. Its mock recall stays open in De-risk, and the parent `warehouse-locations` stays Draft while `lot-location-at-entry` builds. `docs/lifecycle/trace-lot-location.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-trace-lot-location` stays until 2027-01-06. Its ignored `.context/reviews/trace-lot-location-build/` and `.context/trace-impl/` hold the review reports and captures this ledger cites. It goes at the day-30 review. The spec-stage reports stay in the main folder's `.context/reviews/969e689b-6079-4ab0-aaac-a5368a6e2570/`.
