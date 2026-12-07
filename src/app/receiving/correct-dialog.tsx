@@ -144,8 +144,8 @@ export function CorrectDialog({ lotNumber, vendor, weight, costText, weightText,
   }, [invalid]);
 
   // Every opening starts from what the receipt holds now, with no reason. While
-  // a correction is pending, the browser can have closed the dialog on a third
-  // Escape and the button is live again: showing the dialog again must keep the
+  // a correction is pending, the browser can have closed the dialog on a second
+  // Escape in a row and the button is live again: showing the dialog again must keep the
   // values that were sent. Once the result is handled, the next opening resets.
   function open() {
     if (sentRef.current) {
@@ -192,8 +192,8 @@ export function CorrectDialog({ lotNumber, vendor, weight, costText, weightText,
         result = { status: "refused", message: CORRECTION_UNKNOWN };
       }
       if (result.status === "invalid") {
-        // The browser can close the dialog on a third Escape while the save is
-        // pending. The errors belong in the dialog with the typed fields, so
+        // The browser can close the dialog on a second Escape in a row while the
+        // save is pending. The errors belong in the dialog with the typed fields, so
         // it opens again; nothing here resets the fields.
         if (!dialogRef.current?.open) dialogRef.current?.showModal();
         setInvalid({ errors: result.errors });

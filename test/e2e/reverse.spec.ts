@@ -375,7 +375,7 @@ test.describe("a reversal that ends in the list", () => {
     expect(await checkPageState(page)).toEqual([...FORM_AND_SEARCH, ...REVERSE_BUTTONS(2)]);
   });
 
-  test("AC-0131: pressing Reverse again after the third Escape, while the reversal waits, keeps the sent reason, and the list marks the batch with it", async ({
+  test("AC-0131: pressing Reverse again after the second Escape, while the reversal waits, keeps the sent reason, and the list marks the batch with it", async ({
     page,
   }) => {
     test.setTimeout(60_000);
@@ -386,7 +386,7 @@ test.describe("a reversal that ends in the list", () => {
     try {
       await dialog.getByRole("button", { name: "Reverse batch", exact: true }).click();
       await lock.waiting("reverse_batch");
-      for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+      for (let i = 0; i < 2; i++) await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await reverseButton(item2).click();
       await expect(dialog).toBeVisible();

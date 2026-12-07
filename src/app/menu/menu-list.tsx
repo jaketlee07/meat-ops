@@ -129,7 +129,7 @@ export function MenuList({ items }: { items: MenuCard[] }) {
                     className={`text-xl tabular-nums break-words menu-table:text-right menu-table:text-sm ${
                       item.listPrice === null
                         ? "font-normal text-ink-secondary"
-                        : "font-bold menu-table:font-medium"
+                        : "font-medium"
                     }`}
                   >
                     {item.listPrice === null ? "No list price yet" : formatPricePerLb(item.listPrice)}

@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Resolves the local Supabase connection details from `supabase status -o env`.
@@ -160,30 +160,130 @@ export function stackEnvIsSet(): boolean {
   return ["API_URL", "ANON_KEY", "SERVICE_ROLE_KEY", "DB_URL"].every((name) => Boolean(process.env[name]));
 }
 
-// Refuses a run whose stack is not the one the folder's supabase/.env names, so a
-// folder meant for its own stack never writes to another folder's.
+// Stack A's ports, as supabase/config.toml's [api] and [db] sections set them
+// (test/own-stack.test.ts checks they match). A folder that names no stack of its
+// own runs on stack A.
+export const STACK_A_API_PORT = "54321";
+export const STACK_A_DB_PORT = "54322";
+
+// Whether <cwd>/supabase/.env.local exists. The Supabase CLI reads it beside
+// supabase/.env, so its mere presence refuses the run, whatever it holds.
+export function ownStackLocalExists(): boolean {
+  try {
+    lstatSync(join(process.cwd(), "supabase", ".env.local"));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+// The folder-root .env, which the app reads day to day. Null when there is none.
+export function readRootEnv(): string | null {
+  try {
+    return readFileSync(join(process.cwd(), ".env"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+// Lines split at LF, with a CR directly before an LF removed. A CR anywhere else
+// stays in its line.
+function lfLines(text: string): string[] {
+  const lines = text.split("\n");
+  return lines.map((line, index) => (index < lines.length - 1 && line.endsWith("\r") ? line.slice(0, -1) : line));
+}
+
+// Refusals that need only the folder's files, so both runners call this before
+// anything runs the Supabase CLI, whose parse errors print file text. Messages
+// name the file, the line, and the kind of character, never a value.
+export function ownStackFileRefusal(text: string | null, envLocal: boolean): string | null {
+  if (envLocal) {
+    return "This folder has a supabase/.env.local, which the Supabase CLI reads beside supabase/.env, so the run cannot confirm which stack it reaches. Refusing to run.";
+  }
+  if (text === null) return null;
+  const lines = lfLines(text);
+  // Printable ASCII and tabs only: the CLI's env reader skips other spaces and
+  // line breaks inside a name, where this check would not see the setting.
+  const odd = lines.findIndex((line) => /[^\t\x20-\x7e]/.test(line));
+  if (odd !== -1) {
+    return `This folder's supabase/.env has, on line ${odd + 1}, a character other than printable ASCII or a tab, or a carriage return that is not directly before a line feed, which the Supabase CLI may read differently, so the run cannot confirm which stack it reaches. Refusing to run.`;
+  }
+  // The CLI reads a quoted value across lines and a setting after it, so any quote
+  // outside a comment line refuses.
+  const quoted = lines.findIndex((line) => !/^[ \t]*#/.test(line) && /["'`]/.test(line));
+  if (quoted !== -1) {
+    return `This folder's supabase/.env has a quote on line ${quoted + 1}, which the Supabase CLI may read differently, so the run cannot confirm which stack it reaches. Refusing to run.`;
+  }
+  return null;
+}
+
+// The one form the folder-root .env may give SUPABASE_URL in: the AGENTS.md
+// command's line, a local address on a port, with or without double quotes.
+const ROOT_SUPABASE_URL = /^SUPABASE_URL=("?)http:\/\/(?:127\.0\.0\.1|localhost):([0-9]+)\/?\1$/;
+
+// Refuses a run whose stack is not the one the folder names: its own stack when
+// supabase/.env names one, stack A otherwise. Also refuses a folder-root .env
+// that points the app at another port, so the app the folder serves day to day
+// never reaches another folder's stack.
 export function ownStackRefusal(
   text: string | null,
   env: { apiUrl: string; dbUrl: string },
   fromEnvironment = false,
+  rootEnv: string | null = null,
 ): string | null {
-  if (text === null || !namesOwnStack(text)) return null;
+  const fileRefusal = ownStackFileRefusal(text, false);
+  if (fileRefusal) return fileRefusal;
   // pg re-encodes a URL with a space or a stray `%` before reading it, so its port
   // can differ from the one read here.
-  if (/ |%[^a-f0-9]|%[a-f0-9][^a-f0-9]/i.test(env.dbUrl)) {
-    return "This folder's supabase/.env names its own Supabase stack, but this run's DB_URL has a space or a stray % that Postgres reads differently, so the run cannot confirm which stack it reaches. Refusing to run.";
+  if (/ |%(?![0-9a-f]{2})/i.test(env.dbUrl)) {
+    return "Whatever this folder's supabase/.env names, this run's DB_URL has a space or a stray % that Postgres reads differently, so the run cannot confirm which stack it reaches. Refusing to run.";
   }
-  const settings = settingsOf(text);
-  const apiPort = settings.get("SUPABASE_API_PORT");
-  const dbPort = settings.get("SUPABASE_DB_PORT");
-  if (!apiPort || !dbPort || !/^[1-9][0-9]*$/.test(apiPort) || !/^[1-9][0-9]*$/.test(dbPort)) {
-    return "This folder's supabase/.env names its own Supabase stack but does not set SUPABASE_API_PORT and SUPABASE_DB_PORT as plain numbers, so the run cannot confirm which stack it reaches. Refusing to run.";
+  // A scheme other than postgresql: or postgres: (socket:, say) is read by pg as a Unix socket or a
+  // default port, not the host and port read here. URL gives the scheme in lower case.
+  if (!["postgresql:", "postgres:"].includes(new URL(env.dbUrl).protocol)) {
+    return "Whatever this folder's supabase/.env names, this run's DB_URL does not start with postgresql:// or postgres://, so Postgres may connect somewhere other than its host and port, and the run cannot confirm which stack it reaches. Refusing to run.";
+  }
+  // pg connects to a `port` query parameter over the URL's own port; the last one
+  // wins, and an empty one falls back to the URL's port.
+  const dbUrl = new URL(env.dbUrl);
+  const portParam = dbUrl.searchParams.getAll("port").at(-1);
+  if (portParam && !/^[0-9]+$/.test(portParam)) {
+    return "Whatever this folder's supabase/.env names, this run's DB_URL has a port value that is not a plain number, which Postgres reads differently, so the run cannot confirm which stack it reaches. Refusing to run.";
   }
   const runApiPort = new URL(env.apiUrl).port;
-  // pg connects to a `port` query parameter over the URL's own port; the last one wins.
-  const dbUrl = new URL(env.dbUrl);
-  const runDbPort = dbUrl.searchParams.getAll("port").at(-1) || dbUrl.port;
-  if (runApiPort === apiPort && runDbPort === dbPort) return null;
+  const runDbPort = portParam || dbUrl.port;
   const source = fromEnvironment ? "the API_URL and DB_URL in the environment" : "supabase status";
-  return `This folder's supabase/.env names a Supabase stack on API port ${apiPort} and Postgres port ${dbPort}, but this run would use API port ${runApiPort || "none"} and Postgres port ${runDbPort || "none"}, from ${source}, so it could reach another folder's stack. Refusing to run.`;
+  if (namesOwnStack(text)) {
+    const settings = settingsOf(text!);
+    const apiPort = settings.get("SUPABASE_API_PORT");
+    const dbPort = settings.get("SUPABASE_DB_PORT");
+    if (!apiPort || !dbPort || !/^[1-9][0-9]*$/.test(apiPort) || !/^[1-9][0-9]*$/.test(dbPort)) {
+      return "This folder's supabase/.env names its own Supabase stack but does not set SUPABASE_API_PORT and SUPABASE_DB_PORT as plain numbers, so the run cannot confirm which stack it reaches. Refusing to run.";
+    }
+    if (runApiPort !== apiPort || runDbPort !== dbPort) {
+      return `This folder's supabase/.env names a Supabase stack on API port ${apiPort} and Postgres port ${dbPort}, but this run would use API port ${runApiPort || "none"} and Postgres port ${runDbPort || "none"}, from ${source}, so it could reach another folder's stack. Refusing to run.`;
+    }
+  } else if (runApiPort !== STACK_A_API_PORT || runDbPort !== STACK_A_DB_PORT) {
+    return `This folder names no Supabase stack of its own, so it belongs on stack A, on API port ${STACK_A_API_PORT} and Postgres port ${STACK_A_DB_PORT}, but this run would use API port ${runApiPort || "none"} and Postgres port ${runDbPort || "none"}, from ${source}, so it could reach another folder's stack. Refusing to run.`;
+  }
+  return rootEnvRefusal(rootEnv, runApiPort);
+}
+
+// The Next.js env loader can set SUPABASE_URL only where that text appears, so
+// allowing it once, in one exact line, fails closed whatever forms the loader reads.
+function rootEnvRefusal(rootEnv: string | null, runApiPort: string): string | null {
+  if (rootEnv === null || !rootEnv.includes("SUPABASE_URL")) return null;
+  const matches = lfLines(rootEnv)
+    .map((line) => ROOT_SUPABASE_URL.exec(line))
+    .filter((match) => match !== null);
+  if (rootEnv.split("SUPABASE_URL").length !== 2 || matches.length !== 1) {
+    return "This folder's root .env holds the text SUPABASE_URL more than once, or other than as one plain SUPABASE_URL= line with a local address, so the run cannot confirm which stack the app reaches. Refusing to run.";
+  }
+  const port = matches[0]![2]!;
+  if (port !== runApiPort) {
+    return `This folder's root .env points SUPABASE_URL at API port ${port}, but this run uses API port ${runApiPort || "none"}, so the app this folder serves could reach another folder's stack. Refusing to run.`;
+  }
+  return null;
 }

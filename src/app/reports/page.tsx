@@ -34,7 +34,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const report = period === null ? null : { period, lines: await getRawCostReport(supabase, period) };
 
   return (
-    <PageShell title="Reports" current="today" banner>
+    <PageShell title="Reports" current="today" currentIsSection banner>
       <PeriodForm fields={fields} refused={report === null} />
       {report === null ? (
         <p id={REFUSED_ID} role="alert" className="mt-4 break-words font-medium text-error">

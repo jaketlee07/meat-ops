@@ -278,4 +278,15 @@ describe("Local stack network check, more states", () => {
     ];
     for (const message of messages) expect(message).not.toMatch(/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|\[::/);
   });
+
+  // The first pair is well formed; a later one is not.
+  it("review-nits-2026-12 AC-0024: refuses a program lookup with a later pair labelled other than ftxt", () => {
+    const message = check({ ...baseline(), [lsofTxt(48398)]: `p48398\nftxt\nn${API}\nfmem\nn${API}\n` });
+    expect(message).toMatch(/^Could not read the program serving port 54322, /);
+  });
+
+  it("review-nits-2026-12 AC-0024: refuses a program lookup with a later pair whose path is not absolute", () => {
+    const message = check({ ...baseline(), [lsofTxt(48398)]: `p48398\nftxt\nn${API}\nftxt\nnrelative/path\n` });
+    expect(message).toMatch(/^Could not read the program serving port 54322, /);
+  });
 });

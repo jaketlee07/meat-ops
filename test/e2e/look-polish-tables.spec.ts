@@ -683,9 +683,17 @@ function switchParts(box: Locator) {
     const knob = getComputedStyle(track, "::before");
     const rect = track.getBoundingClientRect();
     const px = (value: string) => (value === "auto" || value === "normal" ? 0 : parseFloat(value));
-    const translate = knob.translate === "none" ? 0 : parseFloat(knob.translate.split(" ")[0]!);
-    const transform = knob.transform === "none" ? 0 : new DOMMatrixReadOnly(knob.transform).m41;
+    // A computed translate may keep a percentage: CSS resolves it against the knob's own width (horizontal) or height (vertical).
+    const knobWidth = px(knob.width);
+    const knobHeight = px(knob.height);
+    const shift = (part: string | undefined, of: number) =>
+      part === undefined ? 0 : part.endsWith("%") ? (parseFloat(part) / 100) * of : px(part);
+    const moved = knob.translate === "none" ? [] : knob.translate.split(" ");
+    const translateX = shift(moved[0], knobWidth);
+    const translateY = shift(moved[1], knobHeight);
+    const matrix = knob.transform === "none" ? new DOMMatrixReadOnly() : new DOMMatrixReadOnly(knob.transform);
     const left = knob.position === "absolute" ? px(knob.left) + px(knob.marginLeft) : px(knob.marginLeft);
+    const top = knob.position === "absolute" ? px(knob.top) + px(knob.marginTop) : px(knob.marginTop);
     const edges = [css.borderTopColor, css.borderRightColor, css.borderBottomColor, css.borderLeftColor];
     return {
       checked: track.checked,
@@ -700,9 +708,9 @@ function switchParts(box: Locator) {
       knobH: px(knob.height),
       knobFill: knob.backgroundColor,
       knobContent: knob.content,
-      knobLeft: left + translate + transform,
-      // The knob is centred by top and bottom 0 with auto margins; its used top margin is its offset.
-      knobTop: knob.position === "absolute" ? px(knob.top) + px(knob.marginTop) : px(knob.marginTop),
+      knobLeft: left + translateX + matrix.m41,
+      // The knob's top reads as its left does: top, margin-top, the vertical translate, and the transform's vertical part.
+      knobTop: top + translateY + matrix.m42,
       borderLeft: parseFloat(css.borderLeftWidth),
     };
   });

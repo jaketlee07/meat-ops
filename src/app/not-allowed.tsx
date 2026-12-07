@@ -6,6 +6,7 @@ import { signOut } from "./sign-in/actions";
 export function NotAllowed() {
   return (
     <LoneCard>
+      <title>Not allowed - Meat Ops</title>
       <h1 className="text-title font-bold">Not allowed</h1>
       <p className="text-base text-ink-secondary">{NOT_ALLOWED}</p>
       <form action={signOut} className="flex flex-col">

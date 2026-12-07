@@ -63,7 +63,7 @@ async function expectTodayMarked(page: Page): Promise<void> {
   expect(await navs.count()).toBeGreaterThan(0);
   for (const nav of await navs.all()) {
     await expect(nav.locator("[aria-current]")).toHaveCount(1);
-    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute("href", "/");
+    await expect(nav.locator('[aria-current="true"]')).toHaveAttribute("href", "/");
   }
 }
 
@@ -112,7 +112,7 @@ test.describe("Today's link and the period", () => {
     await expectForm(page, first, today);
   });
 
-  test("AC-0021, AC-0022, AC-0040, AC-0041, AC-0024: a report has the title, the menu marking Today, the form, the section below it, and the period line", async ({
+  test("review-nits-2026-12 AC-0013; stock-reports AC-0022, AC-0040, AC-0041, AC-0024: a report has the title, the menu marking Today, the form, the section below it, and the period line", async ({
     page,
   }) => {
     await openReports(page);
@@ -143,7 +143,7 @@ test.describe("Today's link and the period", () => {
     ["From after To", REVERSED_URL, "2026-12-06", "2026-12-01"],
     ["a From that is not a date", MALFORMED_URL, "", "2026-12-06"],
   ] as const) {
-    test(`AC-0018, AC-0030, AC-0043, AC-0021, AC-0022, AC-0040: with ${label}, the page refuses the period and shows no report`, async ({
+    test(`review-nits-2026-12 AC-0013; stock-reports AC-0018, AC-0030, AC-0043, AC-0022, AC-0040: with ${label}, the page refuses the period and shows no report`, async ({
       page,
     }) => {
       await openReports(page, url);
