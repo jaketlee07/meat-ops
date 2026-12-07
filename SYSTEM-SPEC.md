@@ -148,17 +148,22 @@ or lot state and refuses a call that no longer fits (a shortfall, or a lot alrea
 
 ### Receive raw
 
-Input: raw product, vendor, weight in lbs, unit cost per lb, received date.
+Input: raw product, vendor, weight in lbs, unit cost per lb, received date, and an
+optional location.
 Behavior: creates a new lot at the given true cost, then rolls the product's moving
 average forward using a weighted average of existing on-hand value and the new
 receipt. Guarantees: the new lot's unit_cost is permanent and is never overwritten
 by later, pricier receipts; on-hand quantity equals the sum of remaining lot lbs. The
 new lot records the average from just before it arrived (its prior_avg_cost).
+Given a location, it refuses one that does not exist before it takes any lock, and
+records the new lot's first move, to that location, in the same transaction. The move
+changes no lbs and no cost. With no location, the lot has none until it is moved.
 
 ### Produce a batch
 
 Input: finished product, raw lbs to consume, optional measured finished lbs out,
-production date, and an optional crew: crew size and crew hours, both or neither.
+production date, an optional crew (crew size and crew hours, both or neither), and an
+optional location for the finished lot.
 Behavior: consumes raw lots oldest-first (FIFO), records exactly which lots and how
 many lbs from each, applies shrink to compute finished lbs out (raw lbs times one
 minus shrink, unless a measured yield is given), sums the true cost of the lots
@@ -172,6 +177,10 @@ the place of the product's labor fee for that batch, and is added after the raw 
 the other fees are rounded. The batch keeps the crew, the rate, and its crew labor. With
 no crew, or no rate set, the batch is costed as above with all its processing fees; a
 crew given with no rate is kept with no rate and no crew labor.
+Given a location, it refuses one that does not exist before it takes any lock, and
+records the finished lot's first move, to that location, in the same transaction. The
+move changes no lbs and no cost. With no location, the finished lot has none until it is
+moved.
 
 ### Record a sale
 
