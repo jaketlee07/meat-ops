@@ -145,3 +145,38 @@ Reports are kept in the build folder's ignored `.context/reviews/lle-build/`. Ro
 - **Round 2, on `7fc579a..8416c77`.** Security: Clean. Frontend (1 Nit), fixed: the long-name check also fails past the viewport, where a modal dialog cuts off without a page scroll. Quality (3 Nits), fixed: exact label lookups, a positive case for `readLocation`, and a narrower comment. Adversarial (1 Nit), fixed: the plan's T2 design line describes the shared check as built.
 - **Round 3, on `8416c77..c1e6d7e`.** Frontend: Clean. Adversarial and quality each raised the same Nit, fixed: T2's design line still said "each location reader"; T2 and T5 now name the one `readLocation`.
 - **Round 4, on `c1e6d7e..dbeae90`.** Adversarial: Clean. Quality: Clean.
+
+## Close-out (2026-12-07)
+
+PR #84 merged at 2026-12-07T20:16:58Z (14:16 in America/Chicago) as `8c3c631`. Each Durable Outputs row was read against `main` at `8c3c631`:
+
+- The engine: `SYSTEM-SPEC.md` §5's "Receive raw" and "Produce a batch" each take an optional location, refuse one that does not exist before any lock, and with one record the lot's first move in the same transaction, changing no lbs and no cost. §4's `lot_moves` entry, fixed in review round 1, also names the first move a save writes. That matches `supabase/migrations/20261207190448_lot_location_at_entry.sql`.
+- The write path and the invoice save: the overview's Write path names the location check last before the first lock and the first `lot_moves` row after the lot exists. The `confirm_import_draft` paragraph says one location goes to every lot a draft saves.
+- The signatures and the re-check: the `supabase/migrations/` row gives the three new signatures and the nine-argument `produce_batch`. The `labor_rate` paragraph gives its nine arguments, and "Re-check after a push" names this migration and the three operations it replaces.
+- The data layer and suites: the `src/lib/` row names `location-input.ts` (`readLocation` and `postedLocation`) and the location on the three calls. The `test/` row names `lot-location-at-entry.test.ts`, and the `test/e2e/` row names `lot-location-at-entry.spec.ts`.
+- The screens: the `src/app/` row states the Location field's rules on the three forms, the results' Location fact or line, and the check step's Location row, matching `src/app/location-field.tsx` and the forms.
+- Maintainer procedure: the Access model's `lot_moves` paragraph names `move_lot`, `receive_lot`, and `produce_batch` as its writers, with `confirm_import_draft` writing through `receive_lot`, and the kill-line query after it is `design.md` section 6's. It ran on stack B during the build (T6). It was not run again at close-out, because both local stacks now belong to other builds.
+- Decision record: each choice of 2026-12-07 is current behavior in the overview rows above and in §5, and the intent's Delivery questions now point to each.
+- Delivery coordination: the navigator's record query shows `spec:lot-location-at-entry` under `intent:lot-location-at-entry` as a direct delivery, with no delivery diagnostic.
+
+The open Assumptions have homes:
+- The defaulted field rules, refusal texts, and names are the criteria's, the code's, and the overview rows'.
+- The lock order was proven on stack B (AC-0009, AC-0010, AC-0029; T1 above), and the overview's Write path states it.
+- The hosted project: the developer approved the hosted push on 2026-12-07. It is carried out separately, and its record lands in the overview's "The hosted project".
+- The missing experience-design pack is a tooling gap that leaves no product fact to keep.
+- Whether whoever enters a lot knows where it goes is the intent's riskiest assumption, which its `validation_hook` reads at the parent's spot check.
+
+What the reviews set aside, and the coordinating session's (meat-ops-69) choice on the owner's delegation, 2026-12-07: five items went to a new Draft intent, `docs/product/intents/lot-location-at-entry-review-nits.md`, for the next review-nits clean-up:
+- the shared lock-wait helper (the spec's first follow-on);
+- the shared layout measurement (the spec's second follow-on), with the top-layer viewport check the older helpers lack and the vertical clipping none of them checks (the Not checked notes of review rounds 2 and 3);
+- AC-0004's comparison without link columns, refuted on authority (review round 1, quality Nit 4);
+- no log line for the app's own unknown-location refusal, refuted on authority (review round 1, quality Nit 8);
+- no browser test of the invoice Location card's width at 1280 and 1440 px (the round 2 frontend reviewer's Not checked notes).
+
+Not queued: on Production and the invoice review, a post that is not form data is refused through the action's catch, with "Try again in a moment.", before the caller check. That is the base's behavior, unchanged by this build (the round 2 adversarial reviewer's Not checked notes).
+
+The two browser failures in full run 1 (T7 above) were the gateway resetting PostgREST's connection at both failure times, and both tests passed in runs 2 and 3. No intent tracks that flake, so it has no sighting beyond this ledger.
+
+The intent is Fulfilled with its closure record. Its kill line stays open in De-risk, and the parent `warehouse-locations` stays Draft as the home of the 2-week spot check, whose De-risk now says both slices shipped on 2026-12-07. `docs/lifecycle/lot-location-at-entry.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+
+The build folder `../meat-ops-lot-location-at-entry` stays until 2027-01-06. Its ignored `.context/reviews/lle-build/` holds the implementation review reports this ledger cites. The spec-stage reports stay in the main folder's ignored `.context/reviews/lle-spec/`. Both go at the day-30 review.

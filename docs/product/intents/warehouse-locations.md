@@ -74,6 +74,7 @@ The coordinating session (meat-ops-69) decided this section on the owner's deleg
 - **What would have to be true:** the Assumptions above, with adoption ranked riskiest.
 - **Kill condition (predeclared 2026-12-06):** killed if, after the first 2 weeks of real use, fewer than 8 of 10 randomly picked raw lots and finished lots with stock on hand sit at the location Meat Ops shows. A lot showing "No location yet" counts as a miss. The owner (the developer) makes the call. A kill leaves locations optional and unused, with no revert.
 - **When the 2 weeks start (2026-12-07):** the coordinating session (meat-ops-69) decided on the owner's delegation that the 2 weeks of real use start only once both `lot-locations` and `lot-location-at-entry` have shipped, so a half-built feature is not judged. The kill line itself is unchanged.
+- **Both slices shipped (2026-12-07):** `lot-locations` (PR #79, merged at 11:36 America/Chicago) and `lot-location-at-entry` (PR #84, merged at 14:16). The 2 weeks start once their migrations are on the hosted project and the developer has loaded the real locations there. The developer approved the hosted push on 2026-12-07; it is carried out separately, and its record lands in the overview's "The hosted project".
 - **Verdict:** pending the first 2 weeks of real use.
 
 Limits the specs carry:
