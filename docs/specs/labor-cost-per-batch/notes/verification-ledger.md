@@ -113,3 +113,14 @@ on this Mac, on branch `feat/labor-cost-per-batch`, on stack B.
   - `test/save-batch.test.ts` and `test/production-rules.test.ts`: test inputs gain blank crew fields and the typed batch row gains null crew columns; the rest are new tests.
   - `test/costing.test.ts`, `test/format.test.ts`, `test/pricing-rules.test.ts`, and `test/production-data.test.ts`: new tests, and new names in two import lines.
 - No other existing expectation changed.
+
+## Close-out
+
+- 2026-12-07. PR #70 merged as `8520bfb6f190240b3c0d786fb76db3a62b5a2073` at 2026-12-07T04:42:09Z, which is 2026-12-06 in America/Chicago.
+- Each Durable Outputs row was read against `main` at `44597c5`: `docs/costing.md` (the opening list names `test/crew-labor.test.ts`; the cost build-up, the Crew labor section with its figures and both fixes with their dates, and the Rounding note's crew, hours, rate, and no-rate texts); `SYSTEM-SPEC.md` §4 and §5; the overview's `supabase/migrations/`, `src/lib/`, `src/app/`, `test/`, and `test/e2e/` rows and its Access model. Each states what the row asks for. The navigator's record query shows `spec:labor-cost-per-batch` under `intent:labor-cost-per-batch` with no delivery diagnostic.
+- The open Assumptions have homes: the hosted push in the overview's "The hosted project" section, the `labor` fee code in `hosted-real-data-load`, and how the plant counts labor in the intent's Unresolved questions.
+- What the reviews set aside, and the coordinating session's (meat-ops-69) choices on the owner's delegation, 2026-12-07:
+  - The frontend reviewer's out-of-scope note, a long Cost per finished lb splitting inside "/lb", went to a new Draft intent, `docs/product/intents/labor-cost-per-batch-review-nits.md`.
+  - The quality reviewer's unchecked hosted schema-cache reload after `20261207031959_crew_labor.sql` drops and recreates `produce_batch` became one general sentence in the overview's "Re-check after a push" bullet.
+- The intent is Fulfilled with its closure record. `docs/lifecycle/labor-cost-per-batch.json` enrols the spec as `cool-30-days`, review on 2027-01-05.
+- The build folder `../meat-ops-labor-cost-per-batch` stays until 2027-01-05: its ignored `.context/reviews/labor-impl/` holds the review reports this ledger cites. It goes at the day-30 review.
