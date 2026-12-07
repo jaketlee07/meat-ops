@@ -1,6 +1,6 @@
 # Spec: stock-reports
 
-- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped (superseded in part by spec:review-nits-2026-12 AC-0013: on /reports the Today link carries aria-current="true"; everything else stands) <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `stock-reports` delivery contract in the intent [`docs/product/intents/stock-reports.md`](../../product/intents/stock-reports.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §4 and §11; the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)

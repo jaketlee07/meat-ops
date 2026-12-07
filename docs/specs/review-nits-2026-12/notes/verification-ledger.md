@@ -222,3 +222,12 @@ All runs 2026-12-07. Each fault was alone in the working tree and undone before 
   - Red fault (`executableOf` loops over the first pair only): both new tests failed, 39 passed.
   - Restored: 41 passed.
 - Final green runs, after the last change: `npm run typecheck` passed; `npx vitest run test/ask-actions.test.ts test/network.test.ts`: 62 passed, 1.5 s; `npm run test:e2e -- test/e2e/look-polish-tables.spec.ts test/e2e/review-nits.spec.ts test/e2e/home.spec.ts test/e2e/hosting.spec.ts`: 145 passed, 2.0 m.
+
+### T9: docs (2026-12-07)
+
+- `docs/architecture/overview.md`, the `src/app/` row: the section mark (`aria-current="true"` on Sales on the invoice page and on Today on `/reports`, in both menus, drawn as the current page's link is, and the widening focus move), each page's title (its heading and " - Meat Ops", from the shell's one `<title>`), the root layout's installed name (`appleWebApp`, the `apple-mobile-web-app-title` meta), the error view's, the not-allowed view's, and `/sign-in`'s titles, and Menu's card list price at weight 500, as in the table.
+- The same file, the `test/` row: `number-text.test.ts`, and the own-stack check's refusals, split into the three `supabase/` file checks that run before the Supabase CLI and the checks that run after it. The `test/e2e/` row: `review-nits.spec.ts` and what it covers.
+- `AGENTS.md`, "Run two folders' tests at once": the test-refusal sentence now lists the same refusals, in the same before-and-after order.
+- `docs/specs/stock-reports/spec.md`: the `Status` line is the Durable Outputs text, word for word.
+- `docs/product/intents/customer-invoices.md`: the invoice title line says the page's title is now "Invoice - Meat Ops", from this spec, and that a title naming the invoice stays open.
+- Checks: no em dash in any added line; `lint-spec-status.py --all` clean (34 specs); `lint-graph-pointers.py --root . --base-ref origin/main` 0 violations.

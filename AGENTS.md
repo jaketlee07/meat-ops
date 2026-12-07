@@ -138,9 +138,22 @@ runs tests at a time. Two stacks let two folders test side by side:
 
 Both stacks rely on the firewall block in
 [Keep the local stack on this Mac](docs/architecture/overview.md#keep-the-local-stack-on-this-mac).
-The tests refuse when a folder's `supabase/.env` names a stack the run does not
-reach. In any folder whose `supabase/.env` names its own stack, the browser
-suite also refuses unless `E2E_PORT` is set.
+Before the tests call the Supabase CLI, they refuse a `supabase/.env.local`, a
+character in `supabase/.env` other than printable ASCII, a tab, a line feed, or a
+carriage return directly before a line feed, and a quote on a line of it that is
+not a comment. After it, they refuse:
+
+- a `DB_URL` that Postgres re-reads (a space, or a `%` not followed by two hex
+  digits), or whose last `port` query parameter is not all digits, whatever the
+  folder names;
+- a run that would not reach the stack its folder names: the stack its
+  `supabase/.env` names, or stack A when it names none or there is none;
+- a folder-root `.env` that holds the text `SUPABASE_URL` more than once, or
+  anywhere other than one plain `SUPABASE_URL=` line with a local address on the
+  run's API port, the line the `.env` command above writes.
+
+In any folder whose `supabase/.env` names its own stack, the browser suite also
+refuses unless `E2E_PORT` is set.
 
 Before a test run, a reset, or a stop, list the folders running tests or the app:
 
