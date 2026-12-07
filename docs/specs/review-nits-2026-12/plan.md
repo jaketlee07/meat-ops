@@ -1,7 +1,7 @@
 # Plan: review-nits-2026-12
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the `src/app/`, `test/`, and `test/e2e/` rows of `docs/architecture/overview.md`, and "Run two folders' tests at once" in `AGENTS.md`. Base: `origin/main` once PRs #74 (`stock-reports`) and #78 (the `lot-count-and-write-off` close-out) have merged; this plan was written against #74's head `af2e087` with #78's files laid on top. Analogous production work: the held-save tests in `test/e2e/correct.spec.ts` (`page.route` on the page's own POST), the shared page helpers in `test/e2e/receiving-page.ts`, `sales-page.ts`, `production-page.ts`, and `home-page.ts` (`revokeDailySalesRead`, `WIDTHS`, `TEXT_SIZES`), the look helpers in `test/e2e/look-checks.ts` (`withTextSize`), the pure own-stack tests in `test/own-stack.test.ts`, a spec-labelled test in another spec's file (`test/e2e/pricing.spec.ts`, "menu-pricing-review AC-0001"), and the red-check records in `docs/specs/menu-pricing-review/notes/verification-ledger.md`.
 
 ## Approach
