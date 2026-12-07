@@ -6,6 +6,8 @@ import { NO_OPEN_ALERTS } from "../lib/failures";
 import {
   getStockValue,
   getTodaySales,
+  listLocations,
+  listLocationStock,
   listStockLots,
   listStockOnHand,
   listTodayBatches,
@@ -36,7 +38,7 @@ export default async function TodayPage() {
 
   const watch = await runWatch();
   const today = appToday(new Date());
-  const [sales, stock, alerts, receipts, batches, todaySales, lines, stockLots] = await Promise.all([
+  const [sales, stock, alerts, receipts, batches, todaySales, lines, stockLots, locations, locationStock] = await Promise.all([
     getTodaySales(supabase, today),
     getStockValue(supabase),
     listOpenAlerts(supabase),
@@ -45,6 +47,8 @@ export default async function TodayPage() {
     listTodaySales(supabase, today),
     listStockOnHand(supabase),
     listStockLots(supabase),
+    listLocations(supabase),
+    listLocationStock(supabase),
   ]);
 
   // In place of the list: the failed watch's line, or the empty line.
@@ -67,7 +71,7 @@ export default async function TodayPage() {
             <StockOnHand lines={lines} />
           </div>
         </div>
-        <StockByLot lines={stockLots} />
+        <StockByLot lines={stockLots} locations={locations} locationStock={locationStock} />
       </div>
     </PageShell>
   );
