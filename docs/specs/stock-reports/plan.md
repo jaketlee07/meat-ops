@@ -1,7 +1,7 @@
 # Plan: stock-reports
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** the Access model and the Areas table in `docs/architecture/overview.md`. Analogous production work: `price_what_if` in `supabase/migrations/20261009070619_menu_pricing.sql` (a caller-run read function with an operator check, input refusals, revoke, and grant), `readAllPages` in `src/lib/trace.ts` as widened by `stock-by-batch` (the complete paged read), the invoice page `src/app/sales/[saleId]/invoice/page.tsx` with its print rule in `src/app/globals.css` (both from `sale-invoice`), `parseListSearch` in `src/lib/list-search.ts` (a date from the address), `WhatIfRow` in `src/lib/pricing.ts` (a function's nullable columns typed by hand), `PageShell` in `src/app/page-header.tsx` (the banner rule), and `src/app/sales/error.tsx` with `PageError` (a page's own error view). Their tests: `test/pricing.test.ts` (the what-if's refusals), `test/access.test.ts` (every function walked), `test/e2e/sale-invoice.spec.ts` (print emulation), and `test/e2e/home.spec.ts`. Named uncertainty: whether the Data API reports a row count for a set-returning function is `implementation-discovered` (T2).
 
 > **Plan contract:** this is the implementation strategy. After approval, a

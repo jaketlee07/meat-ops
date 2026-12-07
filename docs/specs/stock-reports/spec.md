@@ -1,6 +1,6 @@
 # Spec: stock-reports
 
-- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the Outcome Guardrail, Boundary, Product-to-experience handoff, and `stock-reports` delivery contract in the intent [`docs/product/intents/stock-reports.md`](../../product/intents/stock-reports.md); the hard rules in [`AGENTS.md`](../../../AGENTS.md); [`SYSTEM-SPEC.md`](../../../SYSTEM-SPEC.md) §4 and §11; the Access model in [`docs/architecture/overview.md`](../../architecture/overview.md)
@@ -94,71 +94,71 @@ A **period receipt** of a product, for a From and a To date, is a lot of that pr
 
 ### The read function
 
-- [ ] **AC-0001.** For a period, `raw_cost_report` returns one row for each active raw product and one for each inactive raw product with a period receipt, and no other row: with an active raw product with no receipt, an inactive raw product with a period receipt, an inactive raw product whose only receipt falls outside the period, and a finished product, it returns rows for exactly the first two.
-- [ ] **AC-0002.** A row's `receipts` is the number of its product's period receipts: a receipt on From and one on To count, and one the day before From, one the day after To, and a voided one in the period do not.
-- [ ] **AC-0003.** A row's `lbs_received` is the sum of its period receipts' `current_weight_lbs`: after one of them is corrected to a new weight, the sum uses the corrected weight.
-- [ ] **AC-0004.** A row's `average_paid` is the sum of `current_weight_lbs` times `current_unit_cost` over its period receipts, divided by the sum of their `current_weight_lbs`, rounded to 4 places: with receipts of 300 lbs at $1.6800/lb and 700 lbs at $1.8125/lb of the made-up raw product RAW-TOM, it is 1.7728, where the plain mean of the two costs rounds to 1.7463. After the first receipt is corrected to 400 lbs at $1.5000/lb, it is 1.6989.
-- [ ] **AC-0005.** A row's `lowest_paid` is the least `current_unit_cost` among its period receipts, and its `highest_paid` is the greatest: with AC-0004's receipts they are 1.6800 and 1.8125, and after AC-0004's correction `lowest_paid` is 1.5000.
-- [ ] **AC-0006.** For each of the lowest and the highest cost, the row's vendor and received date are those of the latest period receipt at that cost, latest by `received_date` and then by the order entered: with two period receipts at the same cost on one date from different vendors, entered in the reverse of their lot numbers' order, the row names the vendor of the one entered second.
-- [ ] **AC-0007.** A row whose product has no period receipt has `receipts` 0, `lbs_received` 0, and every other figure, vendor, and date null.
-- [ ] **AC-0008.** The rows run in product code order.
-- [ ] **AC-0009.** An operator's call with a null From or a null To fails with the message `raw_cost_report: from and to dates are required`.
-- [ ] **AC-0010.** An operator's call with From after To fails with the message `raw_cost_report: from date must be on or before to date`.
-- [ ] **AC-0011.** A call by a signed-in user who is not an operator fails with SQLSTATE `42501` and the message `raw_cost_report: not allowed (caller is not an operator)`.
-- [ ] **AC-0012.** In the catalog, `public`, `anon`, and `service_role` hold no EXECUTE on `raw_cost_report`, and `authenticated` holds EXECUTE.
-- [ ] **AC-0013.** `raw_cost_report`'s catalog entry runs as the caller, is declared stable, and sets `search_path` to the empty string, exactly: `prosecdef` false, `provolatile` `s`, and `proconfig` holding exactly one element, `search_path=""`.
-- [ ] **AC-0014.** An operator's call of `raw_cost_report` for a period with period receipts returns its rows inside a transaction set read only, so the call attempts no write.
+- [x] **AC-0001.** For a period, `raw_cost_report` returns one row for each active raw product and one for each inactive raw product with a period receipt, and no other row: with an active raw product with no receipt, an inactive raw product with a period receipt, an inactive raw product whose only receipt falls outside the period, and a finished product, it returns rows for exactly the first two.
+- [x] **AC-0002.** A row's `receipts` is the number of its product's period receipts: a receipt on From and one on To count, and one the day before From, one the day after To, and a voided one in the period do not.
+- [x] **AC-0003.** A row's `lbs_received` is the sum of its period receipts' `current_weight_lbs`: after one of them is corrected to a new weight, the sum uses the corrected weight.
+- [x] **AC-0004.** A row's `average_paid` is the sum of `current_weight_lbs` times `current_unit_cost` over its period receipts, divided by the sum of their `current_weight_lbs`, rounded to 4 places: with receipts of 300 lbs at $1.6800/lb and 700 lbs at $1.8125/lb of the made-up raw product RAW-TOM, it is 1.7728, where the plain mean of the two costs rounds to 1.7463. After the first receipt is corrected to 400 lbs at $1.5000/lb, it is 1.6989.
+- [x] **AC-0005.** A row's `lowest_paid` is the least `current_unit_cost` among its period receipts, and its `highest_paid` is the greatest: with AC-0004's receipts they are 1.6800 and 1.8125, and after AC-0004's correction `lowest_paid` is 1.5000.
+- [x] **AC-0006.** For each of the lowest and the highest cost, the row's vendor and received date are those of the latest period receipt at that cost, latest by `received_date` and then by the order entered: with two period receipts at the same cost on one date from different vendors, entered in the reverse of their lot numbers' order, the row names the vendor of the one entered second.
+- [x] **AC-0007.** A row whose product has no period receipt has `receipts` 0, `lbs_received` 0, and every other figure, vendor, and date null.
+- [x] **AC-0008.** The rows run in product code order.
+- [x] **AC-0009.** An operator's call with a null From or a null To fails with the message `raw_cost_report: from and to dates are required`.
+- [x] **AC-0010.** An operator's call with From after To fails with the message `raw_cost_report: from date must be on or before to date`.
+- [x] **AC-0011.** A call by a signed-in user who is not an operator fails with SQLSTATE `42501` and the message `raw_cost_report: not allowed (caller is not an operator)`.
+- [x] **AC-0012.** In the catalog, `public`, `anon`, and `service_role` hold no EXECUTE on `raw_cost_report`, and `authenticated` holds EXECUTE.
+- [x] **AC-0013.** `raw_cost_report`'s catalog entry runs as the caller, is declared stable, and sets `search_path` to the empty string, exactly: `prosecdef` false, `provolatile` `s`, and `proconfig` holding exactly one element, `search_path=""`.
+- [x] **AC-0014.** An operator's call of `raw_cost_report` for a period with period receipts returns its rows inside a transaction set read only, so the call attempts no write.
 
 ### The read
 
-- [ ] **AC-0015.** The report read returns one line for each row `raw_cost_report` returns, each once, in its order: with `max_rows` + 1 active raw products, where `max_rows` is the most rows one database read returns, read from `supabase/config.toml`, it returns `max_rows` + 1 lines.
-- [ ] **AC-0016.** When the database refuses the call, the report read throws an error whose message starts with the read's name and ` failed:`, and returns no lines.
+- [x] **AC-0015.** The report read returns one line for each row `raw_cost_report` returns, each once, in its order: with `max_rows` + 1 active raw products, where `max_rows` is the most rows one database read returns, read from `supabase/config.toml`, it returns `max_rows` + 1 lines.
+- [x] **AC-0016.** When the database refuses the call, the report read throws an error whose message starts with the read's name and ` failed:`, and returns no lines.
 
 ### The period
 
-- [ ] **AC-0017.** With neither `from` nor `to` in the address, the period runs from the first day of the app's month to the app's today: with today 2026-12-06, it is 2026-12-01 to 2026-12-06, and with today 2026-12-01, it is 2026-12-01 to 2026-12-01.
-- [ ] **AC-0018.** The period is refused when the address holds a `from` or a `to` whose value is not a real calendar date written YYYY-MM-DD with a year from 100 to 9999, an empty value included, or when From is after To: each of From `2026-02-30`, To `2026-13-01`, From `12/01/2026`, From `0099-12-01`, From `2026-11-15` with an empty To, an empty From with To `2026-12-06`, From `2026-12-01` with To `2026-11-30`, and From `2026-12-07` with no `to` and today 2026-12-06 is refused.
-- [ ] **AC-0019.** When the address holds only one of `from` and `to`, the absent one takes its default from AC-0017: From `2026-11-15` with no `to` and today 2026-12-06 gives 2026-11-15 to 2026-12-06.
+- [x] **AC-0017.** With neither `from` nor `to` in the address, the period runs from the first day of the app's month to the app's today: with today 2026-12-06, it is 2026-12-01 to 2026-12-06, and with today 2026-12-01, it is 2026-12-01 to 2026-12-01.
+- [x] **AC-0018.** The period is refused when the address holds a `from` or a `to` whose value is not a real calendar date written YYYY-MM-DD with a year from 100 to 9999, an empty value included, or when From is after To: each of From `2026-02-30`, To `2026-13-01`, From `12/01/2026`, From `0099-12-01`, From `2026-11-15` with an empty To, an empty From with To `2026-12-06`, From `2026-12-01` with To `2026-11-30`, and From `2026-12-07` with no `to` and today 2026-12-06 is refused.
+- [x] **AC-0019.** When the address holds only one of `from` and `to`, the absent one takes its default from AC-0017: From `2026-11-15` with no `to` and today 2026-12-06 gives 2026-11-15 to 2026-12-06.
 
 ### The Reports page
 
-- [ ] **AC-0020.** Today's "Sales and stock value" section ends with a link named "Reports" to `/reports`, and following it opens the Reports page.
-- [ ] **AC-0021.** While `/reports` shows a report or refuses the period, the menu's Today link carries `aria-current="page"` and no other menu link carries it.
-- [ ] **AC-0022.** While `/reports` shows a report or refuses the period, its page title is "Reports".
-- [ ] **AC-0040.** While `/reports` shows a report or refuses the period, it has a form with date fields labelled "From" and "To" and a button named "Show report".
-- [ ] **AC-0041.** While `/reports` shows a report, it shows a section headed "Cost paid by raw product" below the form.
-- [ ] **AC-0023.** Submitting the form loads `/reports` with the chosen dates in the address as `from` and `to`, and the fields hold them.
-- [ ] **AC-0024.** While `/reports` shows a report, the section's first line names the period in Today's date format: `?from=2026-12-01&to=2026-12-06` reads "Dec 1, 2026 to Dec 6, 2026".
-- [ ] **AC-0025.** While `/reports` shows a report, the section holds one entry for each row `raw_cost_report` returns for that period, in its order, each headed by the product's code and description.
-- [ ] **AC-0026.** An entry whose product has a period receipt shows, labelled, "Receipts", "Lbs received", "Average paid", "Lowest paid", and "Highest paid", and each of "Lowest paid" and "Highest paid" also shows its vendor and its received date.
-- [ ] **AC-0027.** An entry's figures read as the app formats them: with AC-0004's receipts from the made-up vendors "Prairie Test Meats" on 2026-12-02 and "North Test Packers" on 2026-12-04, and the period 2026-12-01 to 2026-12-06, RAW-TOM's entry reads "2", "1,000 lbs", "$1.7728/lb", "$1.6800/lb" with "Prairie Test Meats" and "Dec 2, 2026", and "$1.8125/lb" with "North Test Packers" and "Dec 4, 2026".
-- [ ] **AC-0028.** An entry whose product has no period receipt shows "No receipts in this period." and no figure.
-- [ ] **AC-0029.** When no raw product is active and none has a period receipt, so `raw_cost_report` returns no row, the only text the section shows below its heading and period line is "No raw products to show."
-- [ ] **AC-0030.** While `/reports` refuses the period, it shows "Enter a From date on or before the To date, like 2026-12-01." and no section headed "Cost paid by raw product".
-- [ ] **AC-0031.** A signed-out visit to `/reports` goes to `/sign-in`.
-- [ ] **AC-0042.** A signed-in user who is not an operator sees on `/reports` the not-allowed view the other pages show, and no section headed "Cost paid by raw product".
-- [ ] **AC-0032.** When the database refuses the report read, `/reports` shows an error view headed "Reports" with the text "Couldn't load this page." and a button named "Try again", and no section headed "Cost paid by raw product".
-- [ ] **AC-0045.** While `/reports` shows a report or refuses the period, an urgent alert is open, and the watch does not fail, it shows below its title the urgent banner every page the menus list outside Today and Alerts shows, reading "1 urgent alert needs you." for one alert and linking to `/alerts`.
-- [ ] **AC-0046.** While `/reports` shows a report or refuses the period and the watch fails, it shows "Alerts couldn't be checked." below its title, as every page the menus list outside Today and Alerts shows it.
+- [x] **AC-0020.** Today's "Sales and stock value" section ends with a link named "Reports" to `/reports`, and following it opens the Reports page.
+- [x] **AC-0021.** While `/reports` shows a report or refuses the period, the menu's Today link carries `aria-current="page"` and no other menu link carries it.
+- [x] **AC-0022.** While `/reports` shows a report or refuses the period, its page title is "Reports".
+- [x] **AC-0040.** While `/reports` shows a report or refuses the period, it has a form with date fields labelled "From" and "To" and a button named "Show report".
+- [x] **AC-0041.** While `/reports` shows a report, it shows a section headed "Cost paid by raw product" below the form.
+- [x] **AC-0023.** Submitting the form loads `/reports` with the chosen dates in the address as `from` and `to`, and the fields hold them.
+- [x] **AC-0024.** While `/reports` shows a report, the section's first line names the period in Today's date format: `?from=2026-12-01&to=2026-12-06` reads "Dec 1, 2026 to Dec 6, 2026".
+- [x] **AC-0025.** While `/reports` shows a report, the section holds one entry for each row `raw_cost_report` returns for that period, in its order, each headed by the product's code and description.
+- [x] **AC-0026.** An entry whose product has a period receipt shows, labelled, "Receipts", "Lbs received", "Average paid", "Lowest paid", and "Highest paid", and each of "Lowest paid" and "Highest paid" also shows its vendor and its received date.
+- [x] **AC-0027.** An entry's figures read as the app formats them: with AC-0004's receipts from the made-up vendors "Prairie Test Meats" on 2026-12-02 and "North Test Packers" on 2026-12-04, and the period 2026-12-01 to 2026-12-06, RAW-TOM's entry reads "2", "1,000 lbs", "$1.7728/lb", "$1.6800/lb" with "Prairie Test Meats" and "Dec 2, 2026", and "$1.8125/lb" with "North Test Packers" and "Dec 4, 2026".
+- [x] **AC-0028.** An entry whose product has no period receipt shows "No receipts in this period." and no figure.
+- [x] **AC-0029.** When no raw product is active and none has a period receipt, so `raw_cost_report` returns no row, the only text the section shows below its heading and period line is "No raw products to show."
+- [x] **AC-0030.** While `/reports` refuses the period, it shows "Enter a From date on or before the To date, like 2026-12-01." and no section headed "Cost paid by raw product".
+- [x] **AC-0031.** A signed-out visit to `/reports` goes to `/sign-in`.
+- [x] **AC-0042.** A signed-in user who is not an operator sees on `/reports` the not-allowed view the other pages show, and no section headed "Cost paid by raw product".
+- [x] **AC-0032.** When the database refuses the report read, `/reports` shows an error view headed "Reports" with the text "Couldn't load this page." and a button named "Try again", and no section headed "Cost paid by raw product".
+- [x] **AC-0045.** While `/reports` shows a report or refuses the period, an urgent alert is open, and the watch does not fail, it shows below its title the urgent banner every page the menus list outside Today and Alerts shows, reading "1 urgent alert needs you." for one alert and linking to `/alerts`.
+- [x] **AC-0046.** While `/reports` shows a report or refuses the period and the watch fails, it shows "Alerts couldn't be checked." below its title, as every page the menus list outside Today and Alerts shows it.
 
 ### Print
 
-- [ ] **AC-0033.** While `/reports` shows a report, it has a button named "Print or save as PDF" that opens the browser's print dialog.
-- [ ] **AC-0043.** While `/reports` refuses the period, it has no button named "Print or save as PDF".
-- [ ] **AC-0034.** While `/reports` shows a report, with an urgent alert open and again with the watch failed, at a width under 1024 px and at a width of 1024 px or more, the page in print shows none of these: the side menu, the phone top bar, the page title, the urgent banner, the line "Alerts couldn't be checked.", the period form, and the "Print or save as PDF" button.
-- [ ] **AC-0035.** While `/reports` shows a report, at the widths AC-0034 names, the page in print shows the section heading, the period line, and every entry.
+- [x] **AC-0033.** While `/reports` shows a report, it has a button named "Print or save as PDF" that opens the browser's print dialog.
+- [x] **AC-0043.** While `/reports` refuses the period, it has no button named "Print or save as PDF".
+- [x] **AC-0034.** While `/reports` shows a report, with an urgent alert open and again with the watch failed, at a width under 1024 px and at a width of 1024 px or more, the page in print shows none of these: the side menu, the phone top bar, the page title, the urgent banner, the line "Alerts couldn't be checked.", the period form, and the "Print or save as PDF" button.
+- [x] **AC-0035.** While `/reports` shows a report, at the widths AC-0034 names, the page in print shows the section heading, the period line, and every entry.
 
 ### Layout and access
 
-- [ ] **AC-0036.** With the long values set, at 390 px, 1024 px, and 1280 px, at the default text size and with the browser's text size at 20 px, `/reports` does not scroll sideways. The long values: one period receipt of a raw product whose description is 120 characters, from a vendor whose name is 60 characters with no space, of 1,234,567.891 lbs at $12,345.6789/lb, so one entry shows every long value, with that vendor as both its lowest and its highest.
-- [ ] **AC-0044.** With AC-0036's long values set, at the widths and text sizes AC-0036 names, each lbs figure, cost, and date in an entry stays on one line inside the element that holds that one value.
-- [ ] **AC-0037.** The browser suite's per-state check, `checkPageState` in `test/e2e/a11y.ts`, reports no violation on `/reports` with entries of products with and without period receipts, with no row, with the period refused, and with the error view.
+- [x] **AC-0036.** With the long values set, at 390 px, 1024 px, and 1280 px, at the default text size and with the browser's text size at 20 px, `/reports` does not scroll sideways. The long values: one period receipt of a raw product whose description is 120 characters, from a vendor whose name is 60 characters with no space, of 1,234,567.891 lbs at $12,345.6789/lb, so one entry shows every long value, with that vendor as both its lowest and its highest.
+- [x] **AC-0044.** With AC-0036's long values set, at the widths and text sizes AC-0036 names, each lbs figure, cost, and date in an entry stays on one line inside the element that holds that one value.
+- [x] **AC-0037.** The browser suite's per-state check, `checkPageState` in `test/e2e/a11y.ts`, reports no violation on `/reports` with entries of products with and without period receipts, with no row, with the period refused, and with the error view.
 
 ### Regressions
 
-- [ ] **AC-0038.** The full suite passes, run as `AGENTS.md` gives for the folder's stack.
-- [ ] **AC-0047.** Today and Alerts keep their banner rule: `test/e2e/home.spec.ts`'s tests "AC-0006: with one urgent alert open, the Urgent alerts region is absent on / and /alerts and present on the eight other pages the menus list" and "AC-0021, AC-0022: when the watch fails the section reads Alerts couldn't be checked. and no Urgent alerts region shows", and `test/e2e/alerts.spec.ts`'s test "AC-0013: /alerts shows no banner", pass.
-- [ ] **AC-0039.** Read from the branch point with `main`, which holds `sale-invoice` and `stock-by-batch`, tracked and untracked, no expectation in an existing test file changes. A test, a fixture call, or a list entry added to an existing file is not a changed expectation. A change the owner approves under Ask first, recorded in the verification ledger with its date, its file, its test title, and its assertion text, is allowed.
+- [x] **AC-0038.** The full suite passes, run as `AGENTS.md` gives for the folder's stack.
+- [x] **AC-0047.** Today and Alerts keep their banner rule: `test/e2e/home.spec.ts`'s tests "AC-0006: with one urgent alert open, the Urgent alerts region is absent on / and /alerts and present on the eight other pages the menus list" and "AC-0021, AC-0022: when the watch fails the section reads Alerts couldn't be checked. and no Urgent alerts region shows", and `test/e2e/alerts.spec.ts`'s test "AC-0013: /alerts shows no banner", pass.
+- [x] **AC-0039.** Read from the branch point with `main`, which holds `sale-invoice` and `stock-by-batch`, tracked and untracked, no expectation in an existing test file changes. A test, a fixture call, or a list entry added to an existing file is not a changed expectation. A change the owner approves under Ask first, recorded in the verification ledger with its date, its file, its test title, and its assertion text, is allowed.
 
 ## Follow-ons
 

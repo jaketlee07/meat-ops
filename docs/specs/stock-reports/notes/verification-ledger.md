@@ -140,4 +140,14 @@ Subject: the fixes since round 1, diffed from round 1's subject rebuilt as a com
 | security | Clean | Its Not checked list names runtime probes, error redaction, logging (a repo-wide pattern), and the round 1 items. None is a finding. |
 
 - After these fixes, `test/raw-cost-report.test.ts` and `test/reports.test.ts` pass (23 tests), and `npm run typecheck` passes.
+| frontend | Clean | It read the fixed page against the fresh captures of the report, print, and both refused periods at 390 px and 1280 px. |
+
+- Round 2 was the last round the review cap allows. Its four findings were fixed after it, in tests and docs only. On 2026-12-07 the coordinating session (meat-ops-69), on the owner's delegation, accepted those fixes on their evidence without a third round: `2cc31e0` touches only the ledger, the plan, and the two Vitest files, two of its fixes are new tests that fail against a wrong version, and Vitest on that commit passed 1,213 tests in 65 files.
+
+## Finish (2026-12-07)
+
+- Every acceptance criterion is checked against its proof above: AC-0001 to AC-0016 in the function and read suites, AC-0017 to AC-0019 in the pure suite, the browser criteria in `test/e2e/reports.spec.ts` with AC-0047's named tests in `home.spec.ts` and `alerts.spec.ts`, AC-0038 in the final full run, and AC-0039 in the T5 read.
+- The spec is Shipped and the plan Done. `lint-spec-status` and `lint-graph-pointers --base-ref origin/main` report no violation, and `lint-priority-field` prints nothing.
+- `npm run audit` exits 0. Its one moderate report is the Next.js advisory that `main` already ships; this branch changes no dependency, and the upgrade is the owner's call.
+- The final diff holds only made-up names and figures, and no file from `private/`.
 
