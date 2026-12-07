@@ -17,8 +17,8 @@ Execution evidence for `docs/specs/stock-by-batch/`, in the order observed. Buil
 
 ## Pre-execution security review (2026-12-06)
 
-- `security-reviewer`, spec-stage secure-design mode, with the `access-control` checklist inlined: `Clean — ready to commit.` with a `## Not checked` footer (live database behavior, the later hosted push, rendering, read cost, dependencies). Raw report: `.context/reviews/3e8c7c1d-2f72-4e46-9fdb-5308e3965356/1-pre-execute-security-reviewer-raw.md`.
-- `finding-adjudicator` over the footer: `Clean — ready to commit.` Each footer item is outside what the spec stage settles: AC-0007, AC-0029, AC-0030, AC-0008, and AC-0009 already state the access rule as criteria.
+- `security-reviewer`, spec-stage secure-design mode, with the `access-control` checklist inlined: the Clean sentinel with a `## Not checked` footer (live database behavior, the later hosted push, rendering, read cost, dependencies). Raw report: `.context/reviews/3e8c7c1d-2f72-4e46-9fdb-5308e3965356/1-pre-execute-security-reviewer-raw.md`.
+- `finding-adjudicator` over the footer: the Clean sentinel. Each footer item is outside what the spec stage settles: AC-0007, AC-0029, AC-0030, AC-0008, and AC-0009 already state the access rule as criteria.
 - Spec status set to `Implementing` and plan status to `Executing` before the first code edit.
 
 ## Work done before a stack (2026-12-06)
