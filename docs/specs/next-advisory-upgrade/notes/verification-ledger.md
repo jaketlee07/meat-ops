@@ -178,3 +178,29 @@ Round 3: all three reviewers are Clean on the final text. The security reviewer'
   - The earlier-evidence line counted "resets" where the run entries count "resets or early closes" (adversarial 4): it now uses the same words.
   - The folder-check disposition put the 15 s gap after the rerun instead of after its folder check (adversarial 5): reworded.
 - Round 3, on the round 2 fixes only. Quality: clean. Adversarial: 1 nit, fixed: the Rollback credited the receipt's 5-minute limit and use-up to the stock-by-batch ledger, which records only that the build after the stop passes. It now credits those to Next.js's `dist/lib/upgrade/nudge.js`, whose receipt code (lines 95 to 170) is the same in the 16.4.2 copy in the main folder and the 16.4.6 copy here. A one-sentence citation fix in working material, so no fourth round.
+
+## Close-out (2026-12-08)
+
+PR #89 merged at 2026-12-08T05:57:12Z (23:57 on 2026-12-07 in America/Chicago) as `854f5ef`. PR #90 merged after it, and the close-out branch starts at `b284b53`. Each Durable Outputs row was read against `main`:
+
+- Dependency manifest and lockfile: at `854f5ef`, `package.json` asks for `^16.4.6`, and `package-lock.json` holds `next` and all nine `@next/*` packages at 16.4.6.
+- Execution record: this ledger holds every check the Testing Strategy routes here (T1 and T2 above) and both answers to the intent's second question ("The intent's second question").
+- The intent: `docs/product/intents/next-advisory-upgrade.md` is Fulfilled with its closure record. Its SVG question is settled as moot, since GHSA-7qx7-33qx-rqx2 covers `next` up to 16.4.4 (Spec-stage probes) and the app runs 16.4.6 (AC-0002, AC-0006). Its second question points to the answers above.
+- Downstream gate: in `docs/product/intents/app-https-hosting.md`'s Projection, the sentence that began "Before the step runs, the Next.js upgrade in `next-advisory-upgrade` must merge" now says the upgrade merged in PR #89. This row asked to keep `/_next/image` there as a decision for the online step. The coordinating session (meat-ops-69) ruled on 2026-12-07, on the owner's delegation, that the app-online spec took that decision: it sets `images.unoptimized` in `next.config.ts`, so the endpoint answers 404 on this Mac and serves no image on Vercel. The sentence says so, naming that spec as in progress with no link, because it is not on `main` yet. Its build edits the same paragraph later and adds the link.
+- Delivery coordination: the navigator's record query shows `spec:next-advisory-upgrade` under `intent:next-advisory-upgrade`, with no delivery diagnostic.
+- Lifecycle closeout: `docs/lifecycle/next-advisory-upgrade.json` enrols the spec as `cool-30-days`, review on 2027-01-06.
+- Current architecture and user documentation: none, as the spec said. `docs/architecture/overview.md` names only "Next.js 16", which still holds.
+- Agent guidance: the spec said none, but one lasting rule lived only in its Never-do and the plan's Rollback. Next.js 16.4.6 still ships the build stop (`agentUpgrade` defaults to `security` in its `dist/server/config-shared.js`), so the next advisory will stop agent builds again. By the coordinating session's (meat-ops-69) choice on the owner's delegation, 2026-12-08, `AGENTS.md`'s "Build and test commands" now holds it in one paragraph after the install rule: the retry is `npm run build` within 5 minutes without clearing `.next`; never `next upgrade` and never an `agentUpgrade` setting; an upgrade is its own change with the owner's approval.
+
+The spec has no open Assumptions.
+
+What the reviews set aside stays here, by the coordinating session's (meat-ops-69) choice on the owner's delegation, 2026-12-08. The reviewers' "Not checked" limits are recorded in this ledger only, with no intent:
+- code that `next` ships bundled in its own package was not reviewed, and `npm audit` cannot see it (post-build security, round 1);
+- the 16.4.2 to 16.4.6 source was read only through its release notes, so runtime behavior rests on the green builds, suites, and check scripts (the same footer);
+- the gateway and database log lines and the slot-fix counts were not in the reviewers' evidence folder (post-build adversarial and quality, rounds 1 to 3).
+
+The test-run flakes went to intents, by the same choice:
+- the catalog bloat behind run 3's two Vitest timeouts and run 4's test-reset deadlock is a dated sighting in `docs/product/intents/local-stack-catalog-bloat.md` (Draft);
+- the gateway resets behind runs 1 and 2's failed saves go to a new Draft intent, `docs/product/intents/local-gateway-resets.md`, with this build's two sightings, the two earlier ones, and the per-run counting command.
+
+The build folder `../meat-ops-next-advisory-upgrade` stays until 2027-01-06. Its ignored `.context/reviews/nau-spec/` and `.context/reviews/nau-build/` hold the review reports and evidence this ledger cites. Both go at the day-30 review.
