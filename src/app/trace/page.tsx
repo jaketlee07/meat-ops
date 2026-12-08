@@ -3,6 +3,7 @@ import { parseLotFinder, parseSaleNumber } from "../../lib/sale-input";
 import { isOperator } from "../../lib/rpc";
 import { findLots, getLotLocations, getLotTrace, getSaleTrace } from "../../lib/trace";
 import { createSessionClient } from "../_server/session";
+import { readLiveClaims } from "../_server/claims";
 import { NotAllowed } from "../not-allowed";
 import { PageShell } from "../page-header";
 import { FindForms } from "./find-forms";
@@ -24,8 +25,7 @@ export default async function TracePage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
   if (!(await isOperator(supabase))) return <NotAllowed />;
 
   const query = await searchParams;

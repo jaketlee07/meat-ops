@@ -100,8 +100,11 @@ export default defineConfig({
       timeout: 240_000,
       env: {
         // The app's today comes from its time zone, so the suite fixes it and
-        // computes the same date (test/e2e/app-time.ts).
+        // computes the same date (test/e2e/app-time.ts). An empty APP_TIME_ZONE
+        // counts as unset and also keeps a value in .env out (src/lib/app-today.ts),
+        // so the app follows TZ whatever the runner or .env holds.
         TZ: APP_TIME_ZONE,
+        APP_TIME_ZONE: "",
         // The one hosted name the app answers besides the local ones (src/allowed-host.ts).
         APP_HOST: "meat-ops.example",
         SUPABASE_URL: stack.apiUrl,

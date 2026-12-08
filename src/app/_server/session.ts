@@ -17,6 +17,21 @@ export const SESSION_COOKIE_OPTIONS: CookieOptionsWithName = {
   secure: true,
 };
 
+const CLEARED_COOKIE_OPTIONS = { ...SESSION_COOKIE_OPTIONS, path: "/", maxAge: 0 };
+
+// Clears every Supabase auth cookie among the held ones: the session cookie,
+// its numbered chunks, and the code-verifier cookie, with the options the
+// session client sets them with. The sign-out action and the proxy both use it
+// when the auth server did not end the session itself.
+export function clearAuthCookies(
+  held: readonly { name: string }[],
+  set: (name: string, value: string, options: typeof CLEARED_COOKIE_OPTIONS) => unknown,
+): void {
+  for (const { name } of held) {
+    if (name.startsWith("sb-") && name.includes("-auth-token")) set(name, "", CLEARED_COOKIE_OPTIONS);
+  }
+}
+
 // Every server-side Supabase client, the proxy's included, passes this as its
 // `global.fetch` (AC-0082). supabase-js hands that fetch to its auth client
 // (sign-in, the user lookup, token refresh, and the signing-key fetch behind

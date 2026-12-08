@@ -99,7 +99,9 @@ that reads invoices on `/invoices`, writes the daily digest on `/alerts`, and
 answers questions on `/ask`. Without the key, invoice reading, the digest, and
 Ask are off: each says it isn't set up, and nothing else changes. It also reads an
 optional `APP_HOST`, the one hosted name the app answers besides `127.0.0.1` and
-`localhost`; it stays unset on this Mac, and the browser suite sets its own. A value set in
+`localhost`; it stays unset on this Mac, and the browser suite sets its own. It also reads an
+optional `APP_TIME_ZONE`, the time zone the app's dates follow on Vercel, which reserves
+`TZ`; it stays unset on this Mac, where the app follows the process's own zone. A value set in
 the app's process wins over `.env`. `npm test` never calls the real model: the browser
 suite starts the app with its own test key and a fake model service on this
 machine. Make the file from the local stack. The command keeps an existing
@@ -111,7 +113,9 @@ machine. Make the file from the local stack. The command keeps an existing
 
 The app refuses to build, start, or run when a privileged variable is set: any
 name containing `SERVICE_ROLE`, `SECRET`, `JWT`, `DB_URL`, `DATABASE_URL`, or
-`POSTGRES`. Stop `npm run dev` or `npm run start` before `npm test` or
+`POSTGRES`. The one exception: while `VERCEL` is `1`, as on Vercel, the app allows
+`AWS_SECRET_ACCESS_KEY`, because Vercel may set it itself. Stop `npm run dev` or
+`npm run start` before `npm test` or
 `npm run build`: a build replaces `.next`, including the build a running app
 serves. Start the app again after a fresh build.
 `npm run dev` answers Next.js's own dev-tool addresses before the app's Host

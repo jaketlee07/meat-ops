@@ -6,6 +6,7 @@ import { NO_OPEN_ALERTS } from "../../lib/failures";
 import { isOperator } from "../../lib/rpc";
 import { runWatch } from "../_server/watch";
 import { createSessionClient } from "../_server/session";
+import { readLiveClaims } from "../_server/claims";
 import { NotAllowed } from "../not-allowed";
 import { PageShell, WATCH_FAILED } from "../page-header";
 import { AlertList } from "./alert-list";
@@ -15,8 +16,7 @@ import { DigestSection } from "./digest-section";
 // The watch runs before any alert is read, so the page shows the figures of this load.
 export default async function AlertsPage() {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   // Only a failed answer throws, which the error boundary shows. A signed-in
   // user who is not on the allowlist gets the not-allowed page.

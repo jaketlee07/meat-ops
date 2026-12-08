@@ -5,6 +5,7 @@ import { listLocations } from "../../lib/home";
 import { getDraft, isUuid, listWaitingDrafts, readCatalog } from "../../lib/invoices";
 import { isOperator } from "../../lib/rpc";
 import { createSessionClient } from "../_server/session";
+import { readLiveClaims } from "../_server/claims";
 import { NotAllowed } from "../not-allowed";
 import { PageShell } from "../page-header";
 import { DraftReview } from "./draft-review";
@@ -19,8 +20,7 @@ export default async function InvoicesPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   // Only a failed answer throws, which the error boundary shows. A signed-in
   // user who is not on the allowlist gets the not-allowed page.

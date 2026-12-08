@@ -5,6 +5,7 @@ import { formatCostPerLb, formatDate, formatWeight } from "../../lib/format";
 import { getRawCostReport, reportPeriod, type PaidAt, type Period, type RawCostLine } from "../../lib/reports";
 import { isOperator } from "../../lib/rpc";
 import { createSessionClient } from "../_server/session";
+import { readLiveClaims } from "../_server/claims";
 import { DATE_BOX, IconBox, LABEL } from "../form-parts";
 import { NotAllowed } from "../not-allowed";
 import { PageShell } from "../page-header";
@@ -24,8 +25,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 // still shows the urgent banner, since this page lists no alerts.
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   if (!(await isOperator(supabase))) return <NotAllowed />;
 

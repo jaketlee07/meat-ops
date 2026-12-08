@@ -38,10 +38,29 @@ export function readSession(cookies: Cookie[]): StoredSession {
 // Returns the session cookies rewritten so the stored access token has expired
 // an hour ago. The proxy must then refresh it with the refresh token.
 export function withExpiredAccessToken(cookies: Cookie[]): Cookie[] {
+  return rewriteSession(cookies, (session) => ({ ...session, expires_at: Math.floor(Date.now() / 1000) - 3600 }));
+}
+
+// Returns the session cookies rewritten to hold the tokens of a refresh the test
+// made itself, the rest of the stored session kept.
+export function withRefreshedTokens(cookies: Cookie[], tokens: StoredSession): Cookie[] {
+  return rewriteSession(cookies, (session) => ({
+    ...session,
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    expires_at: tokens.expires_at,
+  }));
+}
+
+// The claims of an access token, read without checking its signature.
+export function tokenClaims(accessToken: string): Record<string, unknown> {
+  const payload = accessToken.split(".")[1] ?? "";
+  return JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+}
+
+function rewriteSession(cookies: Cookie[], change: (session: StoredSession) => StoredSession): Cookie[] {
   const chunks = sessionChunks(cookies);
-  const session = readSession(cookies);
-  const expired = { ...session, expires_at: Math.floor(Date.now() / 1000) - 3600 };
-  const encoded = PREFIX + Buffer.from(JSON.stringify(expired), "utf8").toString("base64url");
+  const encoded = PREFIX + Buffer.from(JSON.stringify(change(readSession(cookies))), "utf8").toString("base64url");
 
   // Keep the chunk layout: the first chunks keep their length, the last takes the rest.
   let offset = 0;
