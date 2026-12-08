@@ -177,3 +177,4 @@ Round 3: all three reviewers are Clean on the final text. The security reviewer'
   - The recount gave no count for run 3 (adversarial 3, quality 2): run 3's window had no reset or early close, recorded at its entry and above.
   - The earlier-evidence line counted "resets" where the run entries count "resets or early closes" (adversarial 4): it now uses the same words.
   - The folder-check disposition put the 15 s gap after the rerun instead of after its folder check (adversarial 5): reworded.
+- Round 3, on the round 2 fixes only. Quality: clean. Adversarial: 1 nit, fixed: the Rollback credited the receipt's 5-minute limit and use-up to the stock-by-batch ledger, which records only that the build after the stop passes. It now credits those to Next.js's `dist/lib/upgrade/nudge.js`, whose receipt code (lines 95 to 170) is the same in the 16.4.2 copy in the main folder and the 16.4.6 copy here. A one-sentence citation fix in working material, so no fourth round.

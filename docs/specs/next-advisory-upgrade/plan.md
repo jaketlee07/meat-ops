@@ -1,7 +1,7 @@
 # Plan: next-advisory-upgrade
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Done <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** none, non-structural. As in `docs/specs/next-security-upgrade/plan.md` (PR #39), the tree is resolved with a cutoff and checked from the lockfile before anything installs it; the gates are the `AGENTS.md` commands and the receiving spec's check scripts. Uncertainty: none after the scratch resolve and the release-note reads for 16.4.3 to 16.4.6 recorded in the ledger's Spec-stage probes.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -109,7 +109,7 @@ No app interface changes. Each release the move brings in, and what of it reache
 
 - **Delivery:** a merge to `main`. Each folder that runs the app stops it, brings in the merge, runs `npm ci --ignore-scripts`, rebuilds with `rm -rf .next && npm run build`, and starts it again, the stop-and-rebuild order `AGENTS.md` gives, so no running server or old `.next` keeps 16.4.2. The app is not online yet, so no host changes.
 - **Infrastructure and external systems:** none. The hosted Supabase project is untouched.
-- **Rollback:** revert the PR, then the same stop, `npm ci --ignore-scripts`, rebuild, and start. A rollback below 16.4.5 brings the seven advisories back, so it needs the owner's approval. On 16.4.2, a `next build` an agent runs stops with `SecurityFatalError`, suggests `next upgrade`, and writes the 5-minute receipt the Failure note describes into `.next/cache/`. The way past it is `npm run build` alone, without clearing `.next`, within those 5 minutes: that build passes and uses up the receipt, as `docs/specs/stock-by-batch/notes/verification-ledger.md` records. Running `rm -rf .next && npm run build` again deletes the receipt, so it stops again, and a later agent build can stop the same way. The suggested upgrade is not run. For a regression that only 16.4.6's own change causes (#101280, compression of a route handler's body), 16.4.5 keeps the seven fixes without it; moving to it is an Ask-first item, like any other `next` version.
+- **Rollback:** revert the PR, then the same stop, `npm ci --ignore-scripts`, rebuild, and start. A rollback below 16.4.5 brings the seven advisories back, so it needs the owner's approval. On 16.4.2, a `next build` an agent runs stops with `SecurityFatalError`, suggests `next upgrade`, and writes the 5-minute receipt the Failure note describes into `.next/cache/`. The way past it is `npm run build` alone, without clearing `.next`, within those 5 minutes: that build passes, as `docs/specs/stock-by-batch/notes/verification-ledger.md` records, and uses up the receipt. The 5-minute limit and the use-up are in Next.js's `dist/lib/upgrade/nudge.js`, whose receipt code is the same in 16.4.2 and 16.4.6. Running `rm -rf .next && npm run build` again deletes the receipt, so it stops again, and a later agent build can stop the same way. The suggested upgrade is not run. For a regression that only 16.4.6's own change causes (#101280, compression of a route handler's body), 16.4.5 keeps the seven fixes without it; moving to it is an Ask-first item, like any other `next` version.
 
 ## Risks
 
@@ -121,3 +121,4 @@ No app interface changes. Each release the move brings in, and what of it reache
 ## Changelog
 
 - 2026-12-07: spec and plan approved by the coordinating session (meat-ops-69) on the owner's delegation.
+- 2026-12-07: T1 and T2 done; all 12 criteria pass, recorded in the ledger. The post-build review (adversarial, security, quality) settled in three rounds, and the Rollback gained the 16.4.2 build-stop route and the 16.4.5 fallback.
