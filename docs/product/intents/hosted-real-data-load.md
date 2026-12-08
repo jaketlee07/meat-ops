@@ -12,7 +12,7 @@ The hosted project holds the business's real catalog, the app reads it there, an
 ## Boundary
 
 - Waits on the business owner. The developer does not have the real data yet, and this Mac has no `private/` folder. When the data arrives, it goes in the gitignored `private/` folder at the repository root until it is loaded (`AGENTS.md` hard rule 8).
-- Waits on `hosted-hardening-check.md`, which must finish before any real data goes in.
+- Opens with the three steps under "Before real data loads" in [`docs/architecture/overview.md` "The hosted project"](../../architecture/overview.md#the-hosted-project), which the hardening check (`hosted-hardening-check.md`, Fulfilled) set before any real data goes in.
 - Every migration merged to `main` reaches the hosted project first, with the lag check and the re-checks in `docs/architecture/overview.md` "The hosted project".
 - The app stays on the local stack until this work points `.env`'s `SUPABASE_URL` and `SUPABASE_ANON_KEY` at the hosted project.
 - Each load is a hosted write and needs the developer's approval (`AGENTS.md` hard rule 7).
