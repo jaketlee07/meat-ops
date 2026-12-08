@@ -1,6 +1,6 @@
 # Spec: next-advisory-upgrade
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the intent [`docs/product/intents/next-advisory-upgrade.md`](../../product/intents/next-advisory-upgrade.md); the owner's request of 2026-12-07 to upgrade Next.js, and the version the coordinating session (meat-ops-69) chose on the owner's delegation that day; `AGENTS.md` hard rules and "Build and test commands" (`npm run audit` before merge; every install is `npm ci --ignore-scripts`; stop the app before a build or a test run; the folder check before a test run); the repository `.npmrc`, which keeps `ignore-scripts=true`; the privileged-variable guard, loopback-only listening, and env-reload criteria of [`docs/specs/receiving/spec.md`](../receiving/spec.md), whose check scripts under `test/e2e/checks/` this spec runs again; the precedent of [`docs/specs/next-security-upgrade/`](../next-security-upgrade/spec.md) (PR #39) for the method: resolve under a publish cutoff, check the lockfile before anything installs it, pin with a caret, then rerun the gates and the receiving check scripts

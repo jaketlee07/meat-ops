@@ -1,7 +1,7 @@
 # Plan: next-advisory-upgrade
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** none, non-structural. As in `docs/specs/next-security-upgrade/plan.md` (PR #39), the tree is resolved with a cutoff and checked from the lockfile before anything installs it; the gates are the `AGENTS.md` commands and the receiving spec's check scripts. Uncertainty: none after the scratch resolve and the release-note reads for 16.4.3 to 16.4.6 recorded in the ledger's Spec-stage probes.
 
 > **Plan contract:** this is the implementation strategy. After approval, a

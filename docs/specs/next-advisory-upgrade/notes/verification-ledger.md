@@ -73,3 +73,14 @@ Round 3: all three reviewers are Clean on the final text. The security reviewer'
 
 - The coordinating session (meat-ops-69) approved the spec and plan on the owner's delegation, after checking the hashes spec `00745d81`, plan `c6715cd6`, ledger `291082c3`, and intent `e6b10786` (sha256, first 8). Origin/main was still `eda5188`. Spec status is Approved and plan status is Approved.
 - Note for close-out, with no spec change: meat-ops-20's app-online spec, not yet merged, sets `images.unoptimized: true`, so `/_next/image` answers 404 once the app is online; the coordinating session approved that decision on 2026-12-07. When `close-work` handles the Downstream gate row's `/_next/image` note, it records that app-online took that decision rather than leaving it open in `app-https-hosting`.
+
+## T1: the resolved tree (2026-12-07)
+
+- Spec status Implementing, plan status Executing, before `package.json` changed.
+- Resolve: `npm install --package-lock-only --ignore-scripts "next@^16.4.6" --before=2026-11-30 --registry=https://registry.npmjs.org/ --@next:registry=https://registry.npmjs.org/` exited 0 and changed only `package.json` and `package-lock.json`; no `node_modules` folder was made.
+- AC-0001: `git diff eda5188 -- package.json` shows one changed line, `"next": "^16.4.2"` to `"next": "^16.4.6"`.
+- AC-0002: the field-by-field comparison with `eda5188`'s lockfile (the plan's script, one-sided keys and fields shown as absent) printed 40 lines and no top-level or one-sided difference. A second script checked every line: the root `dependencies.next` to `^16.4.6`; `version` 16.4.2 to 16.4.6, `resolved` to the registry.npmjs.org 16.4.6 tarball, and a new `integrity` for `node_modules/next` and the nine `node_modules/@next/*` entries; and in `node_modules/next`, `dependencies.@next/env` and the eight `optionalDependencies.@next/swc-*` from `16.4.2` to `16.4.6`. It found no other line.
+- AC-0003: for each of the ten packages, the lockfile's `resolved` and `integrity` equal the `dist.tarball` and `dist.integrity` that `https://registry.npmjs.org/<name>/16.4.6` serves (`curl -q --noproxy '*' -fsS`), 10 of 10.
+- AC-0004: the `time` entry for 16.4.6 that `https://registry.npmjs.org/<name>` serves, all on 2026-11-09 and before 2026-11-30T00:00:00Z: `next` 20:33:38Z; `@next/env` 20:22:29Z; `@next/swc-darwin-arm64` 20:21:39Z; `@next/swc-darwin-x64` 20:22:08Z; `@next/swc-linux-arm64-gnu` 20:22:22Z; `@next/swc-linux-arm64-musl` 20:22:07Z; `@next/swc-linux-x64-gnu` 20:24:13Z; `@next/swc-linux-x64-musl` 20:21:57Z; `@next/swc-win32-arm64-msvc` 20:23:48Z; `@next/swc-win32-x64-msvc` 20:27:29Z.
+- AC-0005: `npm run audit` exited 0 ("found 0 vulnerabilities").
+- AC-0006: `npm audit --omit=dev --json --registry=https://registry.npmjs.org/` printed a report whose `vulnerabilities` object is empty, so it holds no `next` or `@next/` key; its metadata counts 0 at every severity.
