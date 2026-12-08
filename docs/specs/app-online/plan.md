@@ -1,7 +1,7 @@
 # Plan: app-online
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** `docs/architecture/overview.md` ("App trust boundary", "The hosted project"); the proxy and Host rule in `src/proxy.ts` and `src/allowed-host.ts`; the boot guard in `next.config.ts`; `src/lib/app-today.ts` and its readers; `sessionOutcome` in `src/lib/failures.ts` and `checkCaller` in `src/app/_server/caller.ts`; the spare app (`startSpare` in `test/e2e/invoices-page.ts`) and the second-app Host runs in `test/e2e/hosting.spec.ts`; the build-refusal check `test/e2e/checks/ac0060-privileged-guard.mjs`; the zone-swapping unit tests in `test/alert-text.test.ts`. Uncertainty: Vercel's handling is read from its documentation, and only the live checks prove it.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
@@ -191,7 +191,7 @@ Owned by: T5, T7.
 - Each Durable Outputs row's expected evidence, read against the diff.
 
 **Approach:** "The hosted app" gives the developer's steps in this order:
-1. Buy Vercel Pro under a team whose name and URL slug name neither the business nor any person. Choose a name `<project>` that names neither the business nor any person and appears in no tracked file (`git grep -i -F <name>` on `main` prints nothing). On this Mac, create the project without deploying it, with `npx --before=<cutoff> vercel@<version> project create <project> --scope <team-slug>` as [Vercel's CLI reference](https://vercel.com/docs/cli/project) gives the command. `<cutoff>` is the date 7 days before that day, so every package the command fetches had been public at least 7 days, as the repository's other npm installs are, and `<version>` is the newest `vercel` release published before it (`npm view vercel time`). This adds nothing to the repository and puts the project in that Pro team, not a default team. Right after, the developer runs `npx --before=<cutoff> vercel@<version> logout`, which [Vercel documents](https://vercel.com/docs/cli/logout) as logging the CLI out of the account, so no Vercel CLI login is left on this Mac. Before connecting anything, the developer confirms in the dashboard that the Pro team holds the project. Then connect the GitHub repository in the project's Settings > Git, and turn off the bot comments and the `deployment_status` events there.
+1. Buy Vercel Pro under a team whose name and URL slug name neither the business nor any person. Choose a name `<project>` that names neither the business nor any person and appears in no tracked file (`git grep -i -F <name>` on `main` prints nothing). On this Mac, create the project without deploying it, with `npx --ignore-scripts --before=<cutoff> vercel@<version> project create <project> --scope <team-slug>` as [Vercel's CLI reference](https://vercel.com/docs/cli/project) gives the command. `<cutoff>` is the date 7 days before that day, so every package the command fetches had been public at least 7 days, as the repository's other npm installs are, and `<version>` is the newest `vercel` release published before it (`npm view vercel time`). `--ignore-scripts` keeps every install script in the fetched packages off, whatever folder the command runs in. This adds nothing to the repository and puts the project in that Pro team, not a default team. Right after, the developer runs `npx --ignore-scripts --before=<cutoff> vercel@<version> logout`, which [Vercel documents](https://vercel.com/docs/cli/logout) as logging the CLI out of the account, so no Vercel CLI login is left on this Mac. Before connecting anything, the developer confirms in the dashboard that the Pro team holds the project. Then connect the GitHub repository in the project's Settings > Git, granting Vercel's GitHub app access to this repository only ("Only select repositories"). If that app is already installed on the account, first look in GitHub's Settings > Applications at which repositories it reaches: when it reaches more than this one and something else still needs that access, stop and decide before connecting; otherwise set its access to this repository only. In the project's Settings > Git, turn off the bot comments and the `deployment_status` events.
 2. Set the Node.js version to 22.x and the function region to the Supabase project's region.
 3. Keep Standard Deployment Protection.
 4. Set the five Production variables, with `ANTHROPIC_API_KEY` saved so its value is never shown again, and no integration.
@@ -227,12 +227,13 @@ Owned by: T5, T7.
 - Every hosted-names search run on this branch, as Constraints say, now for all three values, the generated deployment address included, each listed in the completion handoff with what it searched, its match count, and the push or post it cleared or stopped. Every run that cleared a push or post found 0.
 - AC-0045: the developer's read of the Git settings before the first deploy; after it, `gh api` reads of the deployed commit's statuses, deployments, and comments, each into a scratch file outside git. The ledger records only their counts, with placeholders.
 - AC-0024, AC-0025, AC-0026, AC-0027, AC-0038, AC-0028, AC-0029, AC-0030: the developer's signed-in phone check, the install from `/reports` and its icon, the evening `/reports` check, and their dashboard reads of the variables, the integrations, and the Auth URL settings.
+- The developer's read of the project's Logs for the first sign-in, the same day, recorded as "The hosted app" gives it. It checks no criterion and stops nothing.
 
 **Done when:** the ledger records each check's result, with every hosted name written in the Never-do rule's placeholders, in a second pull request that also ticks those thirteen criteria.
 
 ## Rollout
 
-- **Delivery.** The first pull request changes nothing that is live. The developer's deploy makes the app reachable. Vercel's instant rollback, or removing the project, takes it down again.
+- **Delivery.** The first pull request changes nothing that is live. The developer's deploy makes the app reachable. When a live check fails, the developer follows "If a live check fails" in the overview's "The hosted app": Instant Rollback to the last deployment that passed every check, unless a migration pushed for the failed one keeps it from running, in which case a new commit fixes forward; or, before any deployment has passed, deleting the failed one and deploying again. The project stays, so its `<APP_HOST>` name stays the developer's.
 - **Infrastructure.** One Vercel Pro project, created by the developer. Nothing in git names it.
 - **External-system integration.**
   - `next-advisory-upgrade` merges before the deploy.
@@ -244,7 +245,7 @@ Owned by: T5, T7.
 ## Risks
 
 - **Stack B is shared with other folders.** Each run waits for the folder check to list no stack B folder.
-- **The E2E session seam writes to `auth.mfa_amr_claims` on stack B.** It touches only the session the test made, and the suite's reset clears it.
+- **The E2E session seam writes to `auth.mfa_amr_claims` on the stack that runs the suite.** It touches only the sessions the tests make. `resetTestData` empties no `auth` table, so on whichever stack ran the suite the aged sessions and moved rows stay in its `auth` schema until that stack is reset: `supabase db reset` on stack A, `npm run db:reset:stack-b` on stack B. `operatorSessionCount` in `test/e2e/raw-http.ts` counts them, so each of its callers compares a count before and after.
 - **A changed Vercel default** for protection, headers, or system variables would show up only in the live checks. T7 runs them on the first deploy.
 
 ## Changelog
