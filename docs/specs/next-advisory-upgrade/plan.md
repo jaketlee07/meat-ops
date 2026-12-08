@@ -109,7 +109,7 @@ No app interface changes. Each release the move brings in, and what of it reache
 
 - **Delivery:** a merge to `main`. Each folder that runs the app stops it, brings in the merge, runs `npm ci --ignore-scripts`, rebuilds with `rm -rf .next && npm run build`, and starts it again, the stop-and-rebuild order `AGENTS.md` gives, so no running server or old `.next` keeps 16.4.2. The app is not online yet, so no host changes.
 - **Infrastructure and external systems:** none. The hosted Supabase project is untouched.
-- **Rollback:** revert the PR, then the same stop, `npm ci --ignore-scripts`, rebuild, and start. A rollback below 16.4.5 brings the seven advisories back, so it needs the owner's approval.
+- **Rollback:** revert the PR, then the same stop, `npm ci --ignore-scripts`, rebuild, and start. A rollback below 16.4.5 brings the seven advisories back, so it needs the owner's approval. On 16.4.2, a `next build` an agent runs from an empty `.next` stops with `SecurityFatalError` and suggests `next upgrade`; the build run straight after it passes, as `docs/specs/stock-by-batch/notes/verification-ledger.md` records, and the suggested upgrade is not run. For a regression that only 16.4.6's own change causes (#101280, compression of a route handler's body), 16.4.5 keeps the seven fixes without it; moving to it is an Ask-first item, like any other `next` version.
 
 ## Risks
 

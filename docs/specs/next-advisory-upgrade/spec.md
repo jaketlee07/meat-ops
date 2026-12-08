@@ -88,21 +88,21 @@ the plan's `## Design (LLD)`, not here.
 
 ### The resolved tree
 
-- [ ] **AC-0001.** `git diff eda5188 -- package.json` shows exactly one changed line: `next` moves from `"^16.4.2"` to `"^16.4.6"`.
-- [ ] **AC-0002.** Compared field by field with commit `eda5188`'s lockfile, `package-lock.json` has the same top-level fields and the same `packages` keys, and the only fields that differ are these: the root entry's `dependencies.next`, now `"^16.4.6"`; the `version`, `resolved`, and `integrity` of `node_modules/next` and of the nine `node_modules/@next/*` entries, each `version` now `16.4.6`; and, in `node_modules/next`, `dependencies.@next/env` and the eight `optionalDependencies.@next/swc-*` values, now `"16.4.6"`.
-- [ ] **AC-0003.** For `next` and each of the nine `@next/*` packages, the lockfile entry's `resolved` and `integrity` equal the `dist.tarball` and `dist.integrity` in the document that `https://registry.npmjs.org/<name>/16.4.6` serves.
-- [ ] **AC-0004.** For `next` and each of the nine `@next/*` packages, the `time` entry for 16.4.6 in the document that `https://registry.npmjs.org/<name>` serves is before `2026-11-30T00:00:00Z`.
-- [ ] **AC-0005.** `npm run audit` exits 0.
-- [ ] **AC-0006.** `npm audit --omit=dev --json` prints a report whose `vulnerabilities` object has no key that is `next` or starts with `@next/`.
+- [x] **AC-0001.** `git diff eda5188 -- package.json` shows exactly one changed line: `next` moves from `"^16.4.2"` to `"^16.4.6"`.
+- [x] **AC-0002.** Compared field by field with commit `eda5188`'s lockfile, `package-lock.json` has the same top-level fields and the same `packages` keys, and the only fields that differ are these: the root entry's `dependencies.next`, now `"^16.4.6"`; the `version`, `resolved`, and `integrity` of `node_modules/next` and of the nine `node_modules/@next/*` entries, each `version` now `16.4.6`; and, in `node_modules/next`, `dependencies.@next/env` and the eight `optionalDependencies.@next/swc-*` values, now `"16.4.6"`.
+- [x] **AC-0003.** For `next` and each of the nine `@next/*` packages, the lockfile entry's `resolved` and `integrity` equal the `dist.tarball` and `dist.integrity` in the document that `https://registry.npmjs.org/<name>/16.4.6` serves.
+- [x] **AC-0004.** For `next` and each of the nine `@next/*` packages, the `time` entry for 16.4.6 in the document that `https://registry.npmjs.org/<name>` serves is before `2026-11-30T00:00:00Z`.
+- [x] **AC-0005.** `npm run audit` exits 0.
+- [x] **AC-0006.** `npm audit --omit=dev --json` prints a report whose `vulnerabilities` object has no key that is `next` or starts with `@next/`.
 
 ### The installed tree
 
-- [ ] **AC-0007.** With `.next` deleted, `npm run build`, run by the implementing agent, exits 0 on its first run and again on the run straight after it.
-- [ ] **AC-0008.** `npm test` passes.
-- [ ] **AC-0009.** `npm run typecheck` exits 0.
-- [ ] **AC-0010.** `node test/e2e/checks/ac0060-privileged-guard.mjs "$PWD"`, the receiving spec's privileged-guard check, exits 0.
-- [ ] **AC-0011.** `node test/e2e/checks/ac0063-loopback-only.mjs "$PWD"`, the receiving spec's loopback-only check, exits 0.
-- [ ] **AC-0012.** `sh test/e2e/checks/ac0068-env-reload.sh`, the receiving spec's env-reload check, exits 0.
+- [x] **AC-0007.** With `.next` deleted, `npm run build`, run by the implementing agent, exits 0 on its first run and again on the run straight after it.
+- [x] **AC-0008.** `npm test` passes.
+- [x] **AC-0009.** `npm run typecheck` exits 0.
+- [x] **AC-0010.** `node test/e2e/checks/ac0060-privileged-guard.mjs "$PWD"`, the receiving spec's privileged-guard check, exits 0.
+- [x] **AC-0011.** `node test/e2e/checks/ac0063-loopback-only.mjs "$PWD"`, the receiving spec's loopback-only check, exits 0.
+- [x] **AC-0012.** `sh test/e2e/checks/ac0068-env-reload.sh`, the receiving spec's env-reload check, exits 0.
 
 ## Follow-ons
 
