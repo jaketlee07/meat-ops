@@ -1,6 +1,6 @@
 # Hosted project: check what the rollout's security review could not reach
 
-- **Status:** Draft
+- **Status:** Fulfilled
 - **Slug:** hosted-hardening-check
 
 
@@ -24,12 +24,19 @@ Before any real business data reaches the hosted project, the developer has read
 
 ## Unresolved questions
 
-- Should the database accept connections only from known networks once real data is in?
+- Should the database accept connections only from known networks once real data is in? Settled on 2026-12-07 by the developer: yes, only the network the developer pushes from, set as the first step of the real-data load ("Before real data loads" in [`docs/architecture/overview.md` "The hosted project"](../../architecture/overview.md#the-hosted-project)).
 
 ## Projection
 
 - A direct-light check before real data loads, with its results recorded in the overview.
 
+
+## Closure
+
+- **Decided:** 2026-12-07, by the coordinating session (meat-ops-69) on the owner's delegation.
+- **Evidence reviewed:** PR #90, merged as `b284b53` on 2026-12-07 (America/Chicago), which records each setting in the Boundary in `docs/architecture/overview.md` "The hosted project" as set safely or as an accepted risk, with the developer's decisions of 2026-12-07.
+- **Still open after closure:** none for this intent. The open network, the never-expiring CLI token, and the MCP connection's write access are accepted only until the real-data load, which opens by closing them.
+- **Follow-ons:** `hosted-real-data-load.md` opens with the three steps in "Before real data loads". Re-adding the developer's `private.operators` row still waits for the developer's approval (the overview's "Accounts").
 
 ## Source
 
