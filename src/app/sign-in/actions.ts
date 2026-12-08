@@ -8,7 +8,7 @@ import {
   signInFailureMessage,
   type AuthFailure,
 } from "../../lib/failures";
-import { createSessionClient, SESSION_COOKIE_OPTIONS } from "../_server/session";
+import { clearAuthCookies, createSessionClient } from "../_server/session";
 
 export interface SignInState {
   message?: string;
@@ -45,21 +45,10 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   redirect("/");
 }
 
-// Removes every Supabase auth cookie the request holds: the session cookie, its
-// numbered chunks, and the code-verifier cookie. These are the names the
-// session client reads and writes, and the removal uses the same cookie options.
-async function dropAuthCookies(): Promise<void> {
-  const cookieStore = await cookies();
-  for (const { name } of cookieStore.getAll()) {
-    if (name.startsWith("sb-") && name.includes("-auth-token")) {
-      cookieStore.set(name, "", { ...SESSION_COOKIE_OPTIONS, path: "/", maxAge: 0 });
-    }
-  }
-}
-
 // Ends this device's session on the auth server and clears its cookies. Other
-// sessions of the same user stay signed in. When the auth server answers with an
-// error or not at all, the client keeps the cookies, so they are removed here: a
+// sessions of the same user stay signed in. After a failed logout call the auth
+// client removes the session itself. A client that keeps the cookies, as when its
+// own session lookup fails first or the call throws, has them removed here: a
 // kept session would come back once the auth server answers again (AC-0005).
 export async function signOut(): Promise<void> {
   const supabase = await createSessionClient();
@@ -72,7 +61,8 @@ export async function signOut(): Promise<void> {
   }
   if (failure) {
     console.error(authFailureLogLine(failure, "sign-out"));
-    await dropAuthCookies();
+    const cookieStore = await cookies();
+    clearAuthCookies(cookieStore.getAll(), (name, value, options) => cookieStore.set(name, value, options));
   }
   redirect("/sign-in");
 }

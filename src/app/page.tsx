@@ -17,6 +17,7 @@ import {
 import { isOperator } from "../lib/rpc";
 import { runWatch } from "./_server/watch";
 import { createSessionClient } from "./_server/session";
+import { readLiveClaims } from "./_server/claims";
 import { OpenAlerts } from "./home/open-alerts";
 import { SalesAndStockValue } from "./home/sales-and-stock";
 import { StockByLot } from "./home/stock-by-lot";
@@ -31,8 +32,7 @@ import { PageShell, WATCH_FAILED } from "./page-header";
 // stops the page; the section parts take their data as props and read nothing.
 export default async function TodayPage() {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   if (!(await isOperator(supabase))) return <NotAllowed />;
 

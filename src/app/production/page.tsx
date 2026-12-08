@@ -5,6 +5,7 @@ import { parseListSearch } from "../../lib/list-search";
 import { getStock } from "../../lib/receiving";
 import { isOperator } from "../../lib/rpc";
 import { createSessionClient } from "../_server/session";
+import { readLiveClaims } from "../_server/claims";
 import { NotAllowed } from "../not-allowed";
 import { FORM_COLUMN_GRID } from "../form-column-grid";
 import { PageShell } from "../page-header";
@@ -27,8 +28,7 @@ export default async function ProductionPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   // Only a failed answer throws, which the error boundary shows. A signed-in
   // user who is not on the allowlist gets the not-allowed page.

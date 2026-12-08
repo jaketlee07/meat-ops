@@ -2,6 +2,7 @@ import "server-only";
 import { sessionOutcome } from "../../lib/failures";
 import { isOperator } from "../../lib/rpc";
 import type { TypedClient } from "../../lib/supabase";
+import { readLiveClaims } from "./claims";
 import { createSessionClient } from "./session";
 
 // Who is calling a server action. Every outcome but "operator" ends the action
@@ -19,15 +20,15 @@ export type Caller =
   | { status: "failed"; error: unknown };
 
 // The one caller check for saveReceipt, voidReceipt, and saveBatch: the read-only session
-// client, getClaims read through sessionOutcome, then isOperator. Keeping the
+// client, the claims readLiveClaims gives read through sessionOutcome, then isOperator. Keeping the
 // three steps in one place means a new action cannot skip one or
 // forget the read-only flag. signIn and signOut write cookies on purpose, so
 // they keep their own client.
 export async function checkCaller(): Promise<Caller> {
   try {
     const supabase = await createSessionClient({ readOnly: true });
-    const { data, error } = await supabase.auth.getClaims();
-    const outcome = sessionOutcome({ claims: data?.claims, error });
+    const { claims, error } = await readLiveClaims(supabase);
+    const outcome = sessionOutcome({ claims, error });
     if (outcome === "ended") return { status: "ended" };
     if (outcome === "failed") return { status: "failed", error };
     return (await isOperator(supabase)) ? { status: "operator", supabase } : { status: "not-operator" };

@@ -4,6 +4,7 @@ import { formatDate, formatMoney, formatPricePerLb, formatTerms, formatWeight } 
 import { isOperator } from "../../../../lib/rpc";
 import { readSaleInvoice, type BusinessDetails, type SaleInvoice } from "../../../../lib/sale-invoice";
 import { createSessionClient } from "../../../_server/session";
+import { readLiveClaims } from "../../../_server/claims";
 import { Facts } from "../../../facts";
 import { NotAllowed } from "../../../not-allowed";
 import { PageShell } from "../../../page-header";
@@ -16,8 +17,7 @@ const LINK = "inline-flex min-h-control min-w-control items-center rounded-contr
 // business details, then the invoice. A failed read throws to the Sales error view.
 export default async function SaleInvoicePage({ params }: { params: Promise<{ saleId: string }> }) {
   const supabase = await createSessionClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) redirect("/sign-in");
+  if (!(await readLiveClaims(supabase)).claims) redirect("/sign-in");
 
   if (!(await isOperator(supabase))) return <NotAllowed />;
 

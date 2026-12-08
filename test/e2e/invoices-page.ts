@@ -722,7 +722,8 @@ export interface SpareApp {
 
 // A second `next start` over the same build, on the spare port, for the cases
 // that need the app started with another key or address. The privileged names are
-// unset, as the suite's own app has them.
+// unset, as the suite's own app has them, and APP_TIME_ZONE is empty unless the
+// test sets it, so a value in the runner or .env never reaches a spare.
 export async function startSpare(port: number, env: Record<string, string>): Promise<SpareApp> {
   const stack = resolveStackEnv();
   const clean: Record<string, string> = {};
@@ -730,7 +731,13 @@ export async function startSpare(port: number, env: Record<string, string>): Pro
   for (const [name, value] of Object.entries(process.env)) {
     if (value !== undefined && !hidden.has(name) && name !== "NODE_ENV") clean[name] = value;
   }
-  const childEnv: Record<string, string> = { ...clean, SUPABASE_URL: stack.apiUrl, SUPABASE_ANON_KEY: stack.anonKey, ...env };
+  const childEnv: Record<string, string> = {
+    ...clean,
+    SUPABASE_URL: stack.apiUrl,
+    SUPABASE_ANON_KEY: stack.anonKey,
+    APP_TIME_ZONE: "",
+    ...env,
+  };
   const child: ChildProcess = spawn(
     process.execPath,
     ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
