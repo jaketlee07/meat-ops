@@ -241,6 +241,10 @@ meat-ops-69 decided these changes on the developer's delegation, from the live r
 - The hosted-names Never-do line and the Testing Strategy's search drop the project name and add the team's URL slug, and the search counts the values named to the agent by then, in both its search and its failure clauses. The line also says that keeping those values out is hygiene, since both can be worked out from public facts.
 - Durable Outputs: the hosted app row names Hobby with the move to Pro, the trust-boundary row's image wording matches AC-0023, and the intent row says Vercel on Hobby from 2026-12-08.
 
+### Amendment approval (2026-12-14)
+
+- The coordinating session (meat-ops-69) approved the amended spec and plan on the developer's delegation on 2026-12-14, after checking the hashes spec `b868f12c`, plan `ac7499b0`, ledger `1ae2ee72`, and intent `005355ff` (sha256, first 8) at `d9abb98`, the head of PR #95. Origin/main was `67b47d5`. Spec status stays Implementing and plan status Executing until AC-0026, AC-0028, AC-0030, and AC-0045 are in.
+
 ### Criteria ticked
 
 - PR #93 left every criterion unticked. This pull request ticks the 32 build criteria whose evidence the Build section records, and the 9 live criteria that passed above: AC-0020, AC-0021, AC-0022 and AC-0023 as amended, AC-0024, AC-0025, AC-0027, AC-0038, and AC-0029. AC-0026, AC-0028, AC-0030, and AC-0045 stay open until their results arrive.
