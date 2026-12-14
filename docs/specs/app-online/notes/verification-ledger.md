@@ -258,3 +258,7 @@ meat-ops-69 decided these changes on the developer's delegation, from the live r
   - Step 1's recovery covered what the copied credentials could read but not what they could write (security 1): it now finds and removes anything they could have made, by at least the 2026-12-14 reads, names what was not read, and re-creates each account whose auth rows they could write.
   - The reset line's confirmation disagreed with the round 3 disposition (adversarial 2): both now record meat-ops-69's confirmation and decision of 2026-12-14.
   - The `service_role` key's end was credited to checks that used the anon key (security round 4, "Not checked"): the ledger now says which key was tested.
+- Round 5, on the round 4 fixes, the last round the review rules allow (`max_review_retries` 5). Adversarial: 1 concern. Security: 1 concern, 1 nit. Reports kept as `5-post-gates-*-raw.md` in the same folder. No further round ran:
+  - The round 4 rewrite of step 1 dropped ending sessions and replacing passwords for accounts the credentials could read (adversarial 1): step 1 has both again, beside re-creating each account they could write.
+  - Step 1 did not check existing rows the credentials could have changed (security 2): once real data is in the hosted project, it checks them or names them as not checked.
+  - The reset and JWT-secret fallbacks gate only the real-data load, while hand-over could come first (security 1): asked of meat-ops-69 on 2026-12-14.
