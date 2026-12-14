@@ -150,7 +150,7 @@ The developer ran the deploy steps, with the coordinating session (meat-ops-69) 
 
 - Plan: Vercel Hobby. The developer chose it on 2026-12-08, after PR #93 merged, because the app has no business use yet. Every live check below ran on Hobby. Step 4 of "Before real data loads" in the overview moves the project to Pro.
 - Step 1: the project was made through the dashboard's import, not the CLI command. It has the repository's own generic name, which names neither the business nor any person and so failed only step 1's "appears in no tracked file" part. meat-ops-69 decided on 2026-12-14, on the developer's delegation, that the hosted address and the team's slug can be worked out from public facts and no decision rests on their being hidden; the project keeps its name, step 1 drops that part, and the spec's hosted-names rule was amended to match (see Amendment below). The team's name and URL still name the developer, whose name is already public as the commit author. The third accepted risk was accepted for names that name no person, so meat-ops-69 has asked the developer to keep the team name, which amends that risk, or rename the team; the answer is pending.
-- Step 2: the runtime is `nodejs22.x`, and the Logs show execution region `cle1` (Cleveland, AWS `us-east-2`). The Supabase project is in `us-west-2` (a Management API read by meat-ops-69), so step 2 was not met at first. The developer is moving the function region to `pdx1` (Portland) with a redeploy; that redeploy, and the live checks "Later deploys" repeats on it, are pending.
+- Step 2: the runtime is `nodejs22.x`, and the Logs show execution region `cle1` (Cleveland, AWS `us-east-2`). The Supabase project is in `us-west-2` (a Management API read by meat-ops-69), so step 2 was not met at first. The deploy of `67b47d5` on 2026-12-14 runs its function in `pdx1` (Portland, AWS `us-west-2`), which meets step 2's region (see Later deploy of `67b47d5`); the runtime was not read again for it.
 - Step 6: on 2026-12-14 at about 10:15 a read-only query by meat-ops-69 found 1 account and 1 `private.operators` row, on the existing account made 2026-11-02 03:03:26. The developer confirmed the account as their own and knew its password, as step 6 asks. Who made the insert, and its approval under hard rule 7, are not yet recorded. `private.operators` holds no time, so the insert is dated only as after the 02:22 check on 2026-12-08 that found 0 rows, and before the phone check at about 09:00 on 2026-12-14 reached `/receiving` (AC-0024). The account's first session began at 22:15:58 on 2026-12-08. Its last sign-in was 2026-12-14 09:08:53.
 
 ### Incident: Vercel's Supabase integration (2026-12-08)
@@ -209,6 +209,19 @@ The developer ran the deploy steps, with the coordinating session (meat-ops-69) 
 - The view shows that sign-in's `POST /sign-in`, from Middleware, with host `<APP_HOST>`.
 - One attempt at 03:00:20 CST logged `AuthRetryableFetchError` with status 526 twice from Middleware, and `sign-in failed: code=none status=526` from the function. meat-ops-69 read it as an error on Supabase's side; the next attempt signed in.
 - No `Misdirected request refused:` line and no `failed to get redirect response` line appear in those minutes.
+
+### Later deploy of `67b47d5` (2026-12-14)
+
+`main` at `67b47d5`, PR #94 merged. Its Vercel statuses went pending at 12:19:38 and success at 12:20:40. meat-ops-69 ran the no-session checks from this Mac at 19:20 to 19:21.
+
+- AC-0020: PASS. `http://<APP_HOST>/sign-in` answered 308 to `https://<APP_HOST>/sign-in`.
+- AC-0021: PASS. `https://<APP_HOST>/sign-in` answered 200 with the sign-in form and its email and password fields (`x-vercel-cache: PRERENDER`). `/`, `/receiving`, and `/reports` each answered 307 to `/sign-in`.
+- AC-0022, as amended: PASS on `<project>.vercel.app/sign-in` and `<project>-git-main-<team-slug>.vercel.app/sign-in`, each 302 to `https://vercel.com/sso-api`. The per-deployment `<deployment>.vercel.app` address was not read: the statuses' `target_url` is a dashboard link, not that address.
+- AC-0023, as amended: PASS. `/_next/image?url=%2Ficon-192.png&w=64&q=75` answered 200 `image/png`, 4,023 bytes, byte for byte the same as `/icon-192.png`, with `x-matched-path: /icon-192.png`.
+- Function region: an empty sign-in POST answered 200 "Email or password is incorrect." with an `x-vercel-id` of `cle1::pdx1::…`, the `cle1` edge and the `pdx1` function. The action returns before any Supabase call when the email or password is empty (`src/app/sign-in/actions.ts`), so the check made no auth request.
+- Build identity: the served stylesheet holds `.content-center{align-content:center}` and `.appearance-none{appearance:none}`. `content-center` is in no file of `47d4c44`'s `src/` and is in `src/app/form-parts.ts` on `67b47d5`, so the live build is `67b47d5` or later.
+- AC-0045's second half: on `67b47d5`, 2 Vercel commit statuses, 0 GitHub deployments, 0 commit comments, 0 check runs, and 0 comments on PR #94.
+- Pending from the developer for this deploy: the settings reads (variables, Settings > Git, integrations, and Auth URLs) and the phone checks that "Later deploys" repeats.
 
 ### Amendment (2026-12-14)
 
