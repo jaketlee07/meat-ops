@@ -80,7 +80,7 @@ This spec, its plan, and its verification ledger are kept under `docs/specs/app-
 - No change to `package.json` or `package-lock.json`, so no dependency is added.
 - No change under `supabase/`.
 - No `NEXT_PUBLIC_` variable, no browser-side Supabase client, no Vercel Supabase integration, no Protection Bypass for Automation secret, and no `TZ` variable on Vercel.
-- The `APP_HOST` value, the Vercel team's URL slug, and every key stay out of every tracked file, commit, and pull request. This covers each deployment's generated address too, which holds the slug. Write them as `<APP_HOST>` or `<project>.vercel.app`, `<team-slug>`, and `<deployment>.vercel.app`. A commit status Vercel sets on a deployed commit falls under the third accepted risk instead.
+- The `APP_HOST` value, the Vercel team's URL slug, and every key stay out of every tracked file, commit, and pull request. This covers each deployment's generated address too, which holds the slug. Write them as `<APP_HOST>` or `<project>.vercel.app`, `<team-slug>`, and `<deployment>.vercel.app`. This is hygiene: the project has the repository's own name, which may appear in tracked text, and the slug shows in Vercel's public commit statuses, so both can be worked out from public facts. A commit status Vercel sets on a deployed commit falls under the third accepted risk instead.
 - No real business data goes into the hosted project as part of this work.
 
 ## Testing Strategy
@@ -152,7 +152,7 @@ In these criteria, a session's sign-in time is the smallest `timestamp` in the `
 - [x] **AC-0038.** After the developer saves `ANTHROPIC_API_KEY`, the Vercel dashboard never shows its value again, as [Vercel's page on sensitive variables](https://vercel.com/docs/environment-variables/sensitive-environment-variables) describes.
 - [ ] **AC-0028.** The hosted project's Auth Site URL is `https://<APP_HOST>`, and its redirect list holds only `https://<APP_HOST>`.
 - [x] **AC-0029.** The installed app's home-screen icon is the white "MO" on blue.
-- [ ] **AC-0030.** The Vercel project has no integration installed.
+- [ ] **AC-0030.** The Vercel project has no integration installed, and Vercel's Supabase integration is not installed on the team.
 - [ ] **AC-0045.** A read of the project's Git settings shows Vercel's bot comments and `deployment_status` events turned off. After the first deploy, the deployed commit has no comment and no GitHub deployment from Vercel.
 
 ## Follow-ons
