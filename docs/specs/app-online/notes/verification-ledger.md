@@ -141,3 +141,149 @@ Dispositions, grouped by theme; every upheld finding was repaired in the spec an
 - Round 5, on the round 4 fixes only, the last round the review rules allow (`max_review_retries` 5). Adversarial: 2 nits. Quality: 1 nit, the same as adversarial 2. Reports kept as `5-post-gates-*-raw.md` in the same folder. Both were fixed with the wording each finding asked for, and no further round ran:
   - T7's Logs bullet recorded less than the overview's paragraph (adversarial 1): it now points to "The hosted app" for what is recorded.
   - The Round 4 disposition said the failure test does not reach the helper (adversarial 2, quality 1): it now says the test runs the helper but its cookie check would pass without it.
+
+## Live checks (T7, 2026-12-08 to 2026-12-14, times UTC unless marked CST)
+
+The developer ran the deploy steps, with the coordinating session (meat-ops-69) guiding them and relaying each result. Hosted names are written as `<APP_HOST>`, `<project>`, `<team-slug>`, and `<deployment>.vercel.app`. The full `curl` and `gh api` outputs are kept outside git.
+
+### Plan and setup
+
+- Plan: Vercel Hobby. The developer chose it on 2026-12-08, after PR #93 merged, because the app has no business use yet. Every live check below ran on Hobby. Step 4 of "Before real data loads" in the overview moves the project to Pro.
+- Step 1: the project was made through the dashboard's import, not the CLI command. It has the repository's own generic name, which names neither the business nor any person and so failed only step 1's "appears in no tracked file" part. meat-ops-69 decided on 2026-12-14, on the developer's delegation, that the hosted address and the team's slug can be worked out from public facts and no decision rests on their being hidden; the project keeps its name, step 1 drops that part, and the spec's hosted-names rule was amended to match (see Amendment below). The team's name and URL still name the developer, whose name is already public as the commit author. The third accepted risk was accepted for names that name no person. On 2026-12-14 the developer kept the team name for now, as meat-ops-69 relayed, and so kept that risk for the 6 statuses on `47d4c44` and the 2 on `67b47d5` until they decide by step 7 of "Before real data loads", before the business owner's account is made.
+- Step 2: the runtime is `nodejs22.x`, and the Logs show execution region `cle1` (Cleveland, AWS `us-east-2`). The Supabase project is in `us-west-2` (a Management API read by meat-ops-69), so step 2 was not met at first. The deploy of `67b47d5` on 2026-12-14 runs its function in `pdx1` (Portland, AWS `us-west-2`), which meets step 2's region (see Later deploy of `67b47d5`); the runtime was not read again for it.
+- Step 6: on 2026-12-14 at about 10:15 a read-only query by meat-ops-69 found 1 account and 1 `private.operators` row, on the existing account made 2026-11-02 03:03:26. The developer confirmed the account as their own and knew its password, as step 6 asks. Who made the insert, and its approval under hard rule 7, are not yet recorded. `private.operators` holds no time, so the insert is dated only as after the 02:22 check on 2026-12-08 that found 0 rows, and before the phone check at about 09:00 on 2026-12-14 reached `/receiving` (AC-0024). The account's first session began at 22:15:58 on 2026-12-08. Its last sign-in was 2026-12-14 09:08:53.
+
+### Incident: Vercel's Supabase integration (2026-12-08)
+
+- During the import, the developer connected Vercel's Supabase integration to the existing hosted project and pressed the import's own Deploy at 20:34. Vercel's automatic deploys played no part. This broke the Never-do rule against a Vercel Supabase integration.
+- The build stopped at the privileged guard, which printed only names: `POSTGRES_HOST`, `POSTGRES_PASSWORD`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_DATABASE`, `POSTGRES_PRISMA_URL`, `POSTGRES_USER`, `POSTGRES_POOLER_HOST`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, and `SUPABASE_SECRET_KEY`, as meat-ops-69 relayed them. Nothing went live. The variables read at 22:09 that day (AC-0027) found only the five.
+- The integration also rewrote the hosted Auth URL configuration. Read on 2026-12-14 at about 04:10 CST, the Site URL was `https://<project>-<team-slug>.vercel.app`, and the redirect list held four entries: that address, that address with `/**`, and two wildcard entries for the team's other addresses, with and without `/**`.
+- Remediation by the developer on 2026-12-14, about 09:50 to 10:05:
+  - The Supabase organization's Vercel section shows 0 project connections; the installation on the Vercel team remains.
+  - The developer reported resetting the database password, with nobody holding the new one.
+  - The developer reported deleting the default secret key, so the project has no secret key.
+  - The legacy JWT-based API keys were disabled at 10:00:31. meat-ops-69 checked: the legacy anon key as `apikey` on `/auth/v1/settings` answers 401 and the publishable key 200, and the legacy anon key as a bearer answers 401, with a hint naming that time.
+  - The developer reported revoking the legacy JWT secret; no recorded check shows it. The JWKS endpoint publishes one EC key, ES256, which says nothing about the legacy secret.
+  - The Auth URLs are being reset to `https://<APP_HOST>` alone (AC-0028).
+- The integration's variables were removed by the developer, the Vercel team's only member, between 20:34 and 22:09 on 2026-12-08; no exact time is recorded. The copied `service_role` key stayed valid from 20:34 on 2026-12-08 until the legacy keys were disabled at 10:00:31 on 2026-12-14, about 133 hours later. meat-ops-69's 401 checks used the legacy anon key; the legacy `service_role` key was not tested, so its end rests on that one switch covering both legacy keys. The copied database password and secret key stayed valid until their reset and deletion that morning, as the developer reported them. The copied JWT secret's window has no recorded end until its revocation is shown.
+- Checks for anything made with them, all read-only, run by meat-ops-69 on 2026-12-14 between 10:15 and 10:27:
+  - Sessions: 1 account and 3 sessions, each with user agent `node`, the default of any Node.js client, the app's server among them: created 2026-12-08 22:15:58 and last refreshed 2026-12-14 09:04:22; created 2026-12-14 09:04:22 and last refreshed 10:06:02; created 2026-12-14 09:08:53 and never refreshed. 5 refresh tokens, 2 of them revoked. Whether all three sign-ins were the developer's waits for the developer.
+  - Auth audit log: not run for the window. `auth.audit_log_entries` holds 0 rows, so this project writes no auth audit log to the database, and the free plan's Logs Explorer does not keep auth logs back that far.
+  - Roles that can log in: `authenticator`, `cli_login_postgres` (valid until 2026-12-07 22:38:17, before the window), `pgbouncer`, `postgres`, `supabase_admin`, `supabase_auth_admin`, `supabase_etl_admin`, `supabase_read_only_user`, `supabase_replication_admin`, and `supabase_storage_admin`: each is Supabase's own, and none is unexpected.
+  - Schema: md5 fingerprints of seven parts of `public` and `private`, hosted against local stack A at the same 24 migrations, through `20261207190448`, all match: columns 314 (`bb5d7afb`), functions 30 without `rls_auto_enable` (`14ed4baf`), policies 36 (`800fe266`), routine grants 54 without `rls_auto_enable` (`cd9d5270`), table grants 348 (`3d4c2193`), triggers 3 (`b7dad7a7`), and views 12 (`6624077d`). Every table in `public`, `private`, and `storage` is empty, apart from `private.operators` (1 row) and `storage.migrations`, a system table.
+  - Wider read, at about 10:40, hosted against local stack A. Event triggers: 7, six of Supabase's own (`issue_graphql_placeholder`, `issue_pg_cron_access`, `issue_pg_graphql_access`, `issue_pg_net_access`, `pgrst_ddl_watch`, `pgrst_drop_watch`) and `ensure_rls`, which runs `rls_auto_enable`; local has `graphql_watch_ddl` and `graphql_watch_drop` in its place, because `pg_graphql` is installed there and not on the hosted project. Extensions: `pg_stat_statements`, `pgcrypto`, `plpgsql`, `supabase_vault`, and `uuid-ossp`, a subset of local's, which adds `pg_graphql` and `pg_net`. No `cron` schema, so no scheduled jobs. Schemas: `auth`, `extensions`, `graphql`, `graphql_public`, `private`, `public`, `realtime`, `storage`, `supabase_migrations`, and `vault`, a subset of local's, which adds `_realtime`, `net`, and `supabase_functions`. Triggers outside `public` and `private`: none on an `auth` table, and 12 of Supabase's own on `storage` and `realtime`, the storage ones from a newer storage version than local's. `postgres`-owned functions elsewhere: only those of `pgcrypto`, `uuid-ossp`, and `pg_stat_statements`. `postgres`-owned relations elsewhere: `pg_stat_statements`' two views and `supabase_migrations.schema_migrations`. Nothing unexpected.
+  - Auth settings: `/auth/v1/settings` at 10:27, read with the publishable key, shows sign-up off, email the only provider, mailer and phone autoconfirm off, and SAML off. The minimum password length is not shown there and was not read.
+- What the checks cannot show: whether anyone read the hosted data while the credentials were valid. That data was one `auth.users` row, an email and a bcrypt hash of its password, the account's sessions and refresh tokens, and the one operators row. At the 10:27 read, two refresh tokens issued in the window were unrevoked, and the account's password had not been changed. meat-ops-69 accepted this residual on 2026-12-14 on the owner's delegation, first giving as its reason that no data or schema changed and every session came through the app. The checks do not show that reason in full: they cannot rule out reads; a use of the database password, the `service_role` key, the secret key, or the JWT secret makes no session; `node` is the user agent of any Node.js client; the operators insert, the one data change, has no recorded author and may fall inside the window; whether the three sessions were the developer's is not recorded; and role memberships and settings, default privileges, row level security flags, ownership, and policies and grants outside `public` and `private` were not read. After the wider read, meat-ops-69 kept the acceptance with these limits stated.
+- Pending: the developer resets their account, on meat-ops-69's recommendation: they delete the user in Authentication > Users, which ends every session and refresh token and removes the operators row by cascade, re-create it with the same email and a new password of at least 12 characters, check in the SQL Editor that it is new, and insert its operators row themselves. meat-ops-69 then re-reads `auth.users`, `auth.sessions`, `auth.refresh_tokens`, and `private.operators`. The reset ends the old sessions, refresh tokens, password hash, and operators row; the new password's length rests on the developer's own report, which the ledger records. It does not show who made the earlier insert, its approval under hard rule 7, or whose the three sessions were. Those stay open until the reset is recorded; then, because the row and the sessions no longer exist, they close as accepted unanswered, as meat-ops-69 decided on 2026-12-14 on the owner's delegation, unless the developer answers one first. Until the reset is recorded here, it is step 5 under "Before real data loads", due by the trigger that list's lead gives, as meat-ops-69 decided that day, and the account stays under "Ways in outside the app".
+- Docs: the overview's step 1 now warns against the integration and the import's Deploy, and "The hosted project" gains API keys and the changed ways in.
+
+### Deploys, all of `main` at `47d4c44`
+
+- 20:34: the import's deploy, stopped at the privileged guard.
+- About 21:03: the first build that passed, made before `APP_HOST` was added. Every request answered 421, and each refusal line ended `(APP_HOST unset).`
+- 22:10: a redeploy with the five variables. The checks below ran against it. Its `SUPABASE_ANON_KEY` is the publishable key: the variables list at 22:09 showed it added about an hour earlier, and on 2026-12-14 the developer read its value, which starts `sb_publishable_`, and changed nothing. After the legacy keys were disabled, the app's server refreshed a session at 10:06:02 on 2026-12-14, and the developer's signed-in `/reports` rendered normally.
+
+### No-session checks (2026-12-08 22:16)
+
+- AC-0020: PASS. `http://<APP_HOST>/sign-in` answered 308 to `https://<APP_HOST>/sign-in`.
+- AC-0021: PASS. `https://<APP_HOST>/sign-in` answered 200 with the sign-in form, and `/` answered 307 to `/sign-in`.
+- AC-0022: `<deployment>.vercel.app/sign-in` and `<project>-git-main-<team-slug>.vercel.app/sign-in` each answered 302 to `vercel.com/sso-api` with curl's default `Accept`, and 401 with `Accept: application/json`. Not met as first written (401 or 421); met as amended.
+- AC-0023: `/_next/image?url=%2Ficon-192.png&w=64&q=75` answered 200 with the unchanged 192-pixel file and `x-matched-path: /icon-192.png`. A remote `url` and a non-image path each answered 400, and a page path 307 to `/sign-in`. No optimizer ran. Not met as first written (400 or 404, no image); met as amended.
+- AC-0045, after the deploys: on `47d4c44`, 6 Vercel commit statuses (pending, failure, pending, success, pending, success), linking under `vercel.com/<team-slug>/<project>/`. They fall outside the third accepted risk as first accepted, because the team's name and slug name the developer; the developer kept that risk for them on 2026-12-14 until step 7 (see Plan and setup); 0 GitHub deployments, 0 commit comments, and 0 check runs, across the 20:34, 21:03, and 22:10 builds. The Git settings were not read before any deploy, so the first half was not met as first written. As amended, it waits for the developer's read of Settings > Git.
+
+### The developer's checks
+
+- AC-0027: PASS, read at 16:09 CST on 2026-12-08: exactly the five variables, each for Production only.
+- AC-0038: PASS, same read: `ANTHROPIC_API_KEY` shows the type Secret and no value.
+- AC-0024: PASS, on the phone at about 03:00 to 03:09 CST on 2026-12-14: signed in, and `/receiving` showed the page headed Receiving.
+- AC-0025: PASS, same session: the app installed from `/reports` and opened from the home screen on `/` in its own window.
+- AC-0029: PASS, same session: the home-screen icon is the white "MO" on blue.
+- Found during the phone check: an iPhone date box overflows its field. meat-ops-1f is fixing it as `phone-date-fields`, in its own pull request.
+- AC-0026: pending, the evening check due 2026-12-14 between 18:00 and 24:00 CST. A screenshot at about 04:00 CST showed To 12/14/2026, when the UTC date was also 12-14, so it settles nothing.
+- AC-0028: pending: the Auth URLs the integration rewrote (see Incident) are being reset, and the developer's screenshot follows.
+- AC-0030: pending. meat-ops-69 decided on 2026-12-14 that 0 project connections do not close it, because the integration also rewrote the Auth URLs. It closes only when the developer uninstalls the Supabase integration from the Vercel team.
+
+### Logs read (2026-12-14 03:30 CST)
+
+- Read within the hour of the sign-in at about 03:00 CST (09:00), not the first sign-in at 22:15:58 on 2026-12-08, whose logs Hobby no longer held.
+- The view shows that sign-in's `POST /sign-in`, from Middleware, with host `<APP_HOST>`.
+- One attempt at 03:00:20 CST logged `AuthRetryableFetchError` with status 526 twice from Middleware, and `sign-in failed: code=none status=526` from the function. meat-ops-69 read it as an error on Supabase's side; the next attempt signed in.
+- No `Misdirected request refused:` line and no `failed to get redirect response` line appear in those minutes.
+
+### Later deploy of `67b47d5` (2026-12-14)
+
+`main` at `67b47d5`, PR #94 merged. Its Vercel statuses went pending at 12:19:38 and success at 12:20:40. meat-ops-69 ran the no-session checks from this Mac at 19:20 to 19:21.
+
+- AC-0020: PASS. `http://<APP_HOST>/sign-in` answered 308 to `https://<APP_HOST>/sign-in`.
+- AC-0021: PASS. `https://<APP_HOST>/sign-in` answered 200 with the sign-in form and its email and password fields (`x-vercel-cache: PRERENDER`). `/`, `/receiving`, and `/reports` each answered 307 to `/sign-in`.
+- AC-0022, as amended: PASS on `<project>.vercel.app/sign-in` and `<project>-git-main-<team-slug>.vercel.app/sign-in`, each 302 to `https://vercel.com/sso-api`. The per-deployment `<deployment>.vercel.app` address was not read: the statuses' `target_url` is a dashboard link, not that address.
+- AC-0023, as amended: PASS. `/_next/image?url=%2Ficon-192.png&w=64&q=75` answered 200 `image/png`, 4,023 bytes, byte for byte the same as `/icon-192.png`, with `x-matched-path: /icon-192.png`.
+- Function region: an empty sign-in POST answered 200 "Email or password is incorrect." with an `x-vercel-id` of `cle1::pdx1::…`, the `cle1` edge and the `pdx1` function. The action returns before any Supabase call when the email or password is empty (`src/app/sign-in/actions.ts`), so the check made no auth request.
+- Build identity: the served stylesheet holds `.content-center{align-content:center}` and `.appearance-none{appearance:none}`. `content-center` is in no file of `47d4c44`'s `src/` and is in `src/app/form-parts.ts` on `67b47d5`, so the live build is `67b47d5` or later.
+- AC-0045's second half: on `67b47d5`, 2 Vercel commit statuses, 0 GitHub deployments, 0 commit comments, 0 check runs, and 0 comments on PR #94.
+- Pending from the developer for this deploy: the settings reads (variables, Settings > Git, integrations, and Auth URLs) and the phone checks that "Later deploys" repeats.
+
+### Deferred to hand-over (2026-12-14)
+
+The developer said on 2026-12-14, as meat-ops-69 relayed, that the system stays theirs for a while, and that they will do the items they still owe before hand-over. Each is now a step under "Before real data loads" in the overview, due before the business owner's account is made or real data loads, whichever comes first:
+
+- Step 5: the account reset. The earlier operators insert's author, its approval under hard rule 7, and whose the three sessions were stay open until then.
+- Step 6: the check that the legacy JWT secret is revoked.
+- Step 7: every live check passed on the deployed `main` commit, which covers AC-0026, AC-0028, AC-0030, the first half of AC-0045, and the settings reads and phone checks on `67b47d5`; and the developer's recorded decisions on the team name and on accepting their Vercel login as a way in, with two-factor sign-in recommended.
+
+### Amendment (2026-12-14)
+
+meat-ops-69 decided these changes on the developer's delegation, from the live results:
+- AC-0022 also accepts a 302 to Vercel's login at `vercel.com/sso-api`.
+- AC-0023 becomes "returns what a GET of `https://<APP_HOST>/icon-192.png` returns, never an image resized to the requested width".
+- AC-0045's first half becomes "a read of the project's Git settings shows" them off, with no "before the first deploy".
+- AC-0030 adds "and Vercel's Supabase integration is not installed on the team", since the team installation rewrote the Auth URLs.
+- The hosted-names Never-do line and the Testing Strategy's search drop the project name and add the team's URL slug, and the search counts the values named to the agent by then, in both its search and its failure clauses. The line also says that keeping those values out is hygiene, since both can be worked out from public facts.
+- Durable Outputs: the hosted app row names Hobby with the move to Pro, the trust-boundary row's image wording matches AC-0023, and the intent row says Vercel on Hobby from 2026-12-08.
+
+### Amendment approval (2026-12-14)
+
+- The coordinating session (meat-ops-69) approved the amended spec and plan on the developer's delegation on 2026-12-14, after checking the hashes spec `b868f12c`, plan `ac7499b0`, ledger `1ae2ee72`, and intent `005355ff` (sha256, first 8) at `d9abb98`, the head of PR #95. Origin/main was `67b47d5`. Spec status stays Implementing and plan status Executing until AC-0026, AC-0028, AC-0030, and AC-0045 are in.
+
+### Criteria ticked
+
+- PR #93 left every criterion unticked. This pull request ticks the 32 build criteria whose evidence the Build section records, and the 9 live criteria that passed above: AC-0020, AC-0021, AC-0022 and AC-0023 as amended, AC-0024, AC-0025, AC-0027, AC-0038, and AC-0029. AC-0026, AC-0028, AC-0030, and AC-0045 stay open until their results arrive.
+
+### Review of this pull request (run `24a0ca71`)
+
+- Round 1, on the whole change. Adversarial: 1 blocker, 5 concerns, 7 nits. Security: 5 concerns, 1 nit. Reports kept as `1-post-gates-*-raw.md` in `.context/reviews/24a0ca71-e620-4de1-83dc-11cc752cd89d/`. Fixed in the docs:
+  - The ledger said the third accepted risk covers the commit statuses (adversarial 1, security 6): it now says they fall outside it as accepted, pending the developer's team-name decision.
+  - The search's failure clause and the plan's count disagreed with the amended search (adversarial 2): all three now count the values named to the agent, and the Amendment list names that change.
+  - "The hosted app" stated the Auth URLs and "no integration" as current (adversarial 5, security 4): the Auth URLs bullet gives the state read on 2026-12-14, wildcards and their reach included, and the Variables bullet says the integration can connect again until AC-0030 closes.
+  - The failure steps treated a privileged variable in Vercel as only a stopped build (security 1): step 1 and "Where to look" now say its value is exposed and must be rotated.
+  - The Vercel login was missing from "Ways in outside the app" (security 1): it is listed, with no acceptance recorded yet.
+  - The JWT-secret revocation was stated as fact (security 3): the overview and ledger give it as the developer's report.
+  - The overview credited the operators insert to the developer (adversarial 6): it now says only that the row was back.
+  - The move-to-Pro trigger had loose restatements (adversarial 7), and step 4's decider was unrecorded (adversarial 8): each restatement points to step 4, which credits meat-ops-69 on the developer's delegation.
+  - The Constrained by line still named Pro (adversarial 9), step 6 said the account had never signed in (adversarial 10), two intents said the app stays on the local stack (adversarial 11), and two plan T7 lines were stale (adversarial 12): each is updated.
+  - The Host check said a log line never holds the hosted name (adversarial 13): that now holds only while `APP_HOST` is set, as the probe the reviewer ran shows.
+- Answered by meat-ops-69 on 2026-12-14 and recorded above: the incident's window and the checks, with the residual accepted (security 2); AC-0030 closes only on uninstalling (security 1); the hosted names are hygiene, not a control, and step 1 drops "appears in no tracked file" (security 5, adversarial 3); `SUPABASE_ANON_KEY` held the publishable key before the 22:10 build (adversarial 4).
+- Deferred by the developer on 2026-12-14, as meat-ops-69 relayed: evidence of the JWT-secret revocation (security 3) to step 6; the account reset, and with it whether all three sessions were theirs and who made the operators insert (adversarial 6), to step 5; and the acceptance of the Vercel login (security 1) and the team-name decision (adversarial 1) to step 7. Each step comes before the business owner's account is made or real data loads.
+- Round 2, on the round 1 fixes and meat-ops-69's answers. Adversarial: 2 concerns, 4 nits. Security: 3 concerns, 1 nit. Reports kept as `2-post-gates-*-raw.md` in the same folder. Fixed in the docs:
+  - The record closed the window for every copied credential (adversarial 1, security 3): it ends the window only for the rotated ones, keeps the JWT secret's open, and lists the legacy JWT secret under "Ways in outside the app"; step 1 no longer says the recovery is done.
+  - The residual's reason and the overview's summary claimed more than the checks (adversarial 2, security 2): both now say what the checks reached, and the ledger names what they did not and the open items the acceptance was made under.
+  - The refresh tokens and the password hash were missing from what a read in the window could yield (security 1): they are listed, with the two unrevoked tokens and the unchanged password.
+  - The ways-in lead claimed the 2026-10-21 acceptance for the new items (adversarial 3): it now covers the first five, and says no acceptance of the last two is recorded.
+  - The `pdx1` redeploy was neither recorded nor pending (adversarial 4), the ledger kept a loose move-to-Pro trigger (adversarial 5), and the variables' removal had two dates (adversarial 6): each is fixed.
+- Answered by meat-ops-69 on 2026-12-14 and recorded above: the account reset (security 1), pending its run; the wider read, with the acceptance kept and its limits stated (security 2); AC-0030 amended (security 4). The JWT secret (security 3) waits for the developer's JWT Keys screenshot; until it is recorded, confirming the revocation is step 6 under "Before real data loads".
+- Round 3, on the round 2 fixes and meat-ops-69's answers. Adversarial: 5 concerns, 3 nits. Security: 1 concern, 2 nits. Reports kept as `3-post-gates-*-raw.md` in the same folder. Fixed in the docs:
+  - The account's unrevoked refresh tokens and unchanged password were not listed as a way in, and step 1's recovery covered only the copied credentials (adversarial 2, security 1): the developer's account is listed until its reset is recorded, and step 1 now ends sessions and replaces passwords too. meat-ops-69 confirmed on 2026-12-14 that the reset becomes a step under "Before real data loads" if it is not recorded by merge (it is step 5 there now, as round 5 records), and decided that once it is recorded, the insert's author, its approval, and the sessions' owner close as accepted unanswered.
+  - The reset line said it closes items it cannot answer (adversarial 1, security 2): it now separates what the reset ends from what stays open, and the new password's length rests on the developer's own report.
+  - The acceptance's reason contradicted its limits, and the insert was dated by the first session (adversarial 3): the reason is recorded as first given, with the limits that show it does not hold in full, and the insert is dated by the phone check that reached `/receiving`.
+  - The live check did not read the team's integrations that amended AC-0030 requires (adversarial 4): it does now.
+  - The schema summary claimed more than the fingerprints, and the unread parts were not named (adversarial 5, security 3): both files limit the claim and name what was not read, and the database password joins the credentials whose use makes no session.
+  - The password and secret key windows ended on the developer's word alone (adversarial 6), the ways-in lead dated the Vercel login wrongly (adversarial 7), and step 1's pointer missed the password reset (adversarial 8): each is fixed.
+- Round 4, on the round 3 fixes. Adversarial: 1 concern, 1 nit. Security: 1 concern. Reports kept as `4-post-gates-*-raw.md` in the same folder. Fixed in the docs:
+  - "Where to look" still gave the weaker recovery for a privileged value in Vercel (adversarial 1): it now points to step 1's.
+  - Step 1's recovery covered what the copied credentials could read but not what they could write (security 1): it now finds and removes anything they could have made, by at least the 2026-12-14 reads, names what was not read, and re-creates each account whose auth rows they could write.
+  - The reset line's confirmation disagreed with the round 3 disposition (adversarial 2): both now record meat-ops-69's confirmation and decision of 2026-12-14.
+  - The `service_role` key's end was credited to checks that used the anon key (security round 4, "Not checked"): the ledger now says which key was tested.
+- Round 5, on the round 4 fixes, the last round the review rules allow (`max_review_retries` 5). Adversarial: 1 concern. Security: 1 concern, 1 nit. Reports kept as `5-post-gates-*-raw.md` in the same folder. No further round ran:
+  - The round 4 rewrite of step 1 dropped ending sessions and replacing passwords for accounts the credentials could read (adversarial 1): step 1 has both again, beside re-creating each account they could write.
+  - Step 1 did not check existing rows the credentials could have changed (security 2): once real data is in the hosted project, it checks them or names them as not checked.
+  - The reset and JWT-secret fallbacks gated only the real-data load, while hand-over could come first (security 1): meat-ops-69 decided on 2026-12-14 that both share step 4's trigger, the business owner's account or the real-data load, whichever comes first. They are steps 5 and 6 under "Before real data loads" now, so the pull request gates both whenever it merges; each closes once the ledger records it. The trigger is stated once, in that list's lead, and hosted-handover-account names those steps, with step 7 since.
