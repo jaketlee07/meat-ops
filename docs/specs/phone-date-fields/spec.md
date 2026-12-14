@@ -1,6 +1,6 @@
 # Spec: phone-date-fields
 
-- **Status:** Approved <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the developer's report of 2026-12-14, relayed by the coordinating session (meat-ops-69) on the owner's delegation, with its scope: the date boxes and the sideways scroll they cause, on every page that has one, and nothing else; the date-box criteria of [`docs/specs/polish-forms-alerts/spec.md`](../polish-forms-alerts/spec.md) (AC-0007 and AC-0008: the drawn calendar icon, no browser icon showing, and a press on the icon opening the browser's picker) and [`docs/specs/search-filters/spec.md`](../search-filters/spec.md) (AC-0040), which still hold; the phone-width checks every page state runs in `test/e2e/a11y.ts` (no scroll width over 320 px, every control at least 44 px); `AGENTS.md` hard rules and "Build and test commands" (the folder check before a build, a test run, or a reset; stack A for a folder with no `supabase/.env`)

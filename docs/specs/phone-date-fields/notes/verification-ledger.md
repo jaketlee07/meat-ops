@@ -69,6 +69,65 @@ Each candidate added to the same copies, in the simulator:
 - At 1280 px in Chromium, headless and headed, a mouse press at the center of the drawn calendar icon made the Production date match `:open` with and without the rule, and a press on its date text did not.
 - Git: `DATE_BOX` and the `.date-box` rule came in together in `ee6bedd` (2026-11-09, polish-forms-alerts).
 
+## T1: the parent commit fails the simulator criteria (2026-12-14)
+
+The simulator runs iOS 18.6 and shows a smaller form of the defect than the developer's phone. The developer's phone check after the deploy is the proof on the phone's own iOS.
+
+- **Capture.** A scratch config in the gitignored `.context/capture/` folder takes `playwright.config.ts` whole and changes only where tests are found. The run passed 10 of 10 in 28.5 s: the two sign-ins and the eight page states, on the build of `47d4c44`. Date boxes per copy, as expected: `/production` 1, `/production` with a product 2, `/sales` 2, `/trace` 1, `/receiving` 1, `/receiving` with a product 2, `/reports` 2, the draft's review 1 (one line). That is 12 readings of the 10 date boxes, because the Production date and the Received date each show in two states.
+- **Stylesheet.** The build's one stylesheet, `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served to every copy as `/before/app-before-aa8ac45e.css`.
+- **Faithfulness.** 16 of 16 match: each of the 8 copies in Chromium and in Playwright's WebKit at the "iPhone 16" profile gives the same size for each date box and its column, and the same scroll width (393), as the live page in the same state. Every copy loaded only its run's stylesheet.
+- **Simulator.** Safari 18.6 on the spare iPhone 16 (`98874092-6A7A-46CF-9B85-E727D39E0BE9`) opened each copy, and every result loaded only `/before/app-before-aa8ac45e.css`. Every one of the 12 readings computed `appearance: auto`, `min-width: 102px`, `min-height: 29px`, and `align-content: normal`.
+
+| Page and state | Date boxes | Right edge past the column | Height | Scroll width |
+| --- | --- | ---: | ---: | ---: |
+| `/production` | Production date | 18 px | 31 px | 393 |
+| `/production` with a product | Production date, "Produced on" | 18 px each | 31 px each | 393 |
+| `/sales` | Sale date, "Sold on" | 18 px each | 31 px each | 393 |
+| `/trace` | Received date | 18 px | 31 px | 393 |
+| `/receiving` | Received date | 18 px | 31 px | 393 |
+| `/receiving` with a product | Received date, "Received on" | 18 px each | 31 px each | 393 |
+| `/reports` | From, To | 18 px each | 31 px each | 395 |
+| A draft's review | the line's Received date | 18 px | 31 px | 393 |
+
+- **AC-0001** fails on all 12 readings. **AC-0002** fails on all 12. **AC-0003** fails on `/reports` and passes on the other seven.
+- **AC-0004** fails. In the `/sales` screenshot, the Customer dropdown's text starts 50 screenshot pixels below its box's top edge (a 44.0 CSS px box), and the Sale date's text 23 below its own (a 31.0 CSS px box): 27 apart, against a bar of 3.
+
+## T2: the new suite file fails only on AC-0005 (2026-12-14)
+
+- `npm run test:e2e -- test/e2e/phone-date-fields.spec.ts` on the parent's `src/`: 10 passed and 8 failed in 18.0 s. The 10 are the two sign-ins and the eight AC-0006 tests. A press at the center of each drawn calendar icon at 1280 px made its date box match `:open`, and Escape closed it.
+- The 8 failures are the eight AC-0005 tests. Each differs from the expected list only in `appearance` (`auto`, not `none`) and `align-content` (`normal`, not `center`), on all 12 readings. Every date box's id and order matched.
+- `npm run typecheck` exits 0.
+
+## T3: `DATE_BOX` carries both classes (2026-12-14)
+
+- `DATE_BOX` gains `appearance-none` and `content-center`, and its comment says why. The overview's `DATE_BOX` text and its `test/e2e` file list are updated.
+- `npm run test:e2e -- test/e2e/phone-date-fields.spec.ts`: 18 passed in 12.1 s, the two sign-ins and all eight AC-0005 and eight AC-0006 tests.
+
+## T4: the fixed build passes the simulator and desktop criteria (2026-12-14)
+
+The simulator runs iOS 18.6 and shows a smaller form of the defect than the developer's phone. The developer's phone check after the deploy is the proof on the phone's own iOS.
+
+- **Capture.** The same scratch config passed 10 of 10 in 26.1 s on this change's build, with the same box counts per copy as T1: 12 readings of the 10 date boxes. Every copy's markup carries `appearance-none content-center` in each date box's class list.
+- **Stylesheet.** `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served as `/after/app-after-aa8ac45e.css`. It is byte-identical to T1's. At T1's build, only this spec and its plan named `content-center` (`git grep` on `034b747`), and Tailwind's automatic source detection reads class names from files outside `src/` too (`globals.css` names no `@source`), so T1's build already held `.content-center{align-content:center}`. `.appearance-none` comes from `SELECT_BOX`. The fix changes the class list in the markup, not the stylesheet. Against the probe's copy of the parent's own build, T1's stylesheet differs only by that one rule, and no T1 copy uses it, so T1's readings stand.
+- **Faithfulness.** 16 of 16 match, as in T1. Every copy loaded only its run's stylesheet.
+- **Simulator.** Safari 18.6 on the spare iPhone 16 opened each copy, and every result loaded only `/after/app-after-aa8ac45e.css`. Every one of the 12 readings computed `appearance: none`, `min-width: 0px`, `min-height: 44px`, and `align-content: center`, and sat exactly at its column's right edge (0 px past) at 44 px tall.
+
+| Page and state | Date boxes | Right edge past the column | Height | Scroll width |
+| --- | --- | ---: | ---: | ---: |
+| `/production` | Production date | 0 px | 44 px | 393 |
+| `/production` with a product | Production date, "Produced on" | 0 px each | 44 px each | 393 |
+| `/sales` | Sale date, "Sold on" | 0 px each | 44 px each | 393 |
+| `/trace` | Received date | 0 px | 44 px | 393 |
+| `/receiving` | Received date | 0 px | 44 px | 393 |
+| `/receiving` with a product | Received date, "Received on" | 0 px each | 44 px each | 393 |
+| `/reports` | From, To | 0 px each | 44 px each | 393 |
+| A draft's review | the line's Received date | 0 px | 44 px | 393 |
+
+- **AC-0001**, **AC-0002**, and **AC-0003** pass on every reading and page.
+- **AC-0004** passes. In the `/sales` screenshot, the Customer dropdown's text and the Sale date's text each start 50 screenshot pixels below their own box's top edge, both boxes 44.0 CSS px: 0 apart, against a bar of 3.
+- **AC-0007** passes: 144 of 144 date-box shots identical. That is the 12 readings in Chromium launched with `--disable-partial-raster` and in Playwright's WebKit, at 320, 390, and 1280 px, as shown and with the browser's own calendar icon made opaque. In every shot pair the boxes computed `none`/`center` as served and `auto`/`normal` once set back, and two shots in a row as served were identical.
+- The spare simulator is shut down (`xcrun simctl shutdown 98874092-6A7A-46CF-9B85-E727D39E0BE9`). The iPhone 16 Pro simulator others booted is still running, untouched.
+
 ## Spec-stage reviews (2026-12-14)
 
 Both reviews ran in four rounds: round 1 in full, rounds 2 to 4 on the changed text only. Every finding was fixed in the spec or plan; none was refuted or deferred.

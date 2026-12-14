@@ -1,7 +1,7 @@
 # Plan: phone-date-fields
 
 - **Spec:** [`spec.md`](spec.md)
-- **Status:** Approved <!-- Drafting | Approved | Executing | Done -->
+- **Status:** Executing <!-- Drafting | Approved | Executing | Done -->
 - **Repository anchors:** `src/app/form-parts.ts` (`SELECT_BOX` already carries `appearance-none`, and the dropdowns fit on the phone; `DATE_BOX` is the one class list every date box uses); `test/e2e/look-polish-forms.spec.ts` (`iconReads`, `expectIcons`, and `expectNoBrowserIcon`, the existing date-box look tests, which read computed style the same way) and `test/e2e/a11y.ts` (the 320 px scroll-width and 44 px control checks); `docs/architecture/overview.md` (the `src/app` row's `DATE_BOX` text and the `test/e2e` row's file list). Deviation: the iOS proof runs outside the browser suite, in Safari on the Xcode iOS 18.6 Simulator, because no engine the suite runs draws iOS's form controls.
 
 > **Plan contract:** this is the implementation strategy. After approval, a
