@@ -12,7 +12,7 @@ The hosted project holds the business's real catalog, the app reads it there, an
 ## Boundary
 
 - Waits on the business owner. The developer does not have the real data yet, and this Mac has no `private/` folder. When the data arrives, it goes in the gitignored `private/` folder at the repository root until it is loaded (`AGENTS.md` hard rule 8).
-- Opens with the six steps under "Before real data loads" in [`docs/architecture/overview.md` "The hosted project"](../../architecture/overview.md#the-hosted-project), which the hardening check (`hosted-hardening-check.md`, Fulfilled), the developer's choice of Vercel's Hobby plan on 2026-12-08, and that day's integration incident set before any real data goes in.
+- Opens with the seven steps under "Before real data loads" in [`docs/architecture/overview.md` "The hosted project"](../../architecture/overview.md#the-hosted-project), which the hardening check (`hosted-hardening-check.md`, Fulfilled), the developer's choice of Vercel's Hobby plan on 2026-12-08, that day's integration incident, and the developer's choice on 2026-12-14 to finish the open checks before hand-over set before any real data goes in.
 - Every migration merged to `main` reaches the hosted project first, with the lag check and the re-checks in `docs/architecture/overview.md` "The hosted project".
 - The hosted app on Vercel reads the hosted project, with its publishable key as `SUPABASE_ANON_KEY` (see API keys in the overview's "The hosted project"). This Mac's `.env` stays on the local stack.
 - Each load is a hosted write and needs the developer's approval (`AGENTS.md` hard rule 7).
