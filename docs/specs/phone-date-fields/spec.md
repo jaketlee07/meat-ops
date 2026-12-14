@@ -1,6 +1,6 @@
 # Spec: phone-date-fields
 
-- **Status:** Implementing <!-- Draft | Approved | Implementing | Shipped | Archived -->
+- **Status:** Shipped <!-- Draft | Approved | Implementing | Shipped | Archived -->
 - **Owner:** jaketlee07
 - **Plan:** [`plan.md`](plan.md)
 - **Constrained by:** the developer's report of 2026-12-14, relayed by the coordinating session (meat-ops-69) on the owner's delegation, with its scope: the date boxes and the sideways scroll they cause, on every page that has one, and nothing else; the date-box criteria of [`docs/specs/polish-forms-alerts/spec.md`](../polish-forms-alerts/spec.md) (AC-0007 and AC-0008: the drawn calendar icon, no browser icon showing, and a press on the icon opening the browser's picker) and [`docs/specs/search-filters/spec.md`](../search-filters/spec.md) (AC-0040), which still hold; the phone-width checks every page state runs in `test/e2e/a11y.ts` (no scroll width over 320 px, every control at least 44 px); `AGENTS.md` hard rules and "Build and test commands" (the folder check before a build, a test run, or a reset; stack A for a folder with no `supabase/.env`)
@@ -90,24 +90,24 @@ The pages and states the simulator criteria read: `/production`; `/production` w
 
 Each on the iPhone 16 simulator (393 px wide), for a script-free copy of each page and state above that loads the run's own built stylesheet.
 
-- [ ] **AC-0001.** Every date box's right edge is at or left of its column's right edge.
-- [ ] **AC-0002.** Every date box is between 43.5 and 44.5 px tall.
-- [ ] **AC-0003.** The page's scroll width is 393 px.
-- [ ] **AC-0004.** On `/sales`, the top of the Sale date's text is within 1 CSS px (3 screenshot pixels) of the top of the Customer dropdown's text, each measured from the top edge of its own box in the simulator's screenshot.
+- [x] **AC-0001.** Every date box's right edge is at or left of its column's right edge.
+- [x] **AC-0002.** Every date box is between 43.5 and 44.5 px tall.
+- [x] **AC-0003.** The page's scroll width is 393 px.
+- [x] **AC-0004.** On `/sales`, the top of the Sale date's text is within 1 CSS px (3 screenshot pixels) of the top of the Customer dropdown's text, each measured from the top edge of its own box in the simulator's screenshot.
 
 ### In the browser suite
 
-- [ ] **AC-0005.** On each page and state above, every date box's computed `appearance` is `none` and its computed `align-content` is `center`.
-- [ ] **AC-0006.** At 1280 px, on each page and state above, a mouse press at the center of each date box's drawn calendar icon opens the browser's date picker: the date box then matches `:open`.
+- [x] **AC-0005.** On each page and state above, every date box's computed `appearance` is `none` and its computed `align-content` is `center`.
+- [x] **AC-0006.** At 1280 px, on each page and state above, a mouse press at the center of each date box's drawn calendar icon opens the browser's date picker: the date box then matches `:open`.
 
 ### On desktop
 
-- [ ] **AC-0007.** In Chromium launched with `--disable-partial-raster`, and in Playwright's WebKit, at 320, 390, and 1280 px, on a copy of each page and state above from this change, setting every date box back to `appearance:auto;align-content:normal` in the page changes no pixel of any date box, as shown and with the browser's own calendar icon made opaque.
+- [x] **AC-0007.** In Chromium launched with `--disable-partial-raster`, and in Playwright's WebKit, at 320, 390, and 1280 px, on a copy of each page and state above from this change, setting every date box back to `appearance:auto;align-content:normal` in the page changes no pixel of any date box, as shown and with the browser's own calendar icon made opaque.
 
 ### Gates
 
-- [ ] **AC-0008.** `npm test` passes.
-- [ ] **AC-0009.** `npm run typecheck` exits 0.
+- [x] **AC-0008.** `npm test` passes.
+- [x] **AC-0009.** `npm run typecheck` exits 0.
 
 ## Follow-ons
 

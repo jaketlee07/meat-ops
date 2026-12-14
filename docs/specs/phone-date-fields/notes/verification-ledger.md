@@ -73,8 +73,8 @@ Each candidate added to the same copies, in the simulator:
 
 The simulator runs iOS 18.6 and shows a smaller form of the defect than the developer's phone. The developer's phone check after the deploy is the proof on the phone's own iOS.
 
-- **Capture.** A scratch config in the gitignored `.context/capture/` folder takes `playwright.config.ts` whole and changes only where tests are found. The run passed 10 of 10 in 28.5 s: the two sign-ins and the eight page states, on the build of `47d4c44`. Date boxes per copy, as expected: `/production` 1, `/production` with a product 2, `/sales` 2, `/trace` 1, `/receiving` 1, `/receiving` with a product 2, `/reports` 2, the draft's review 1 (one line). That is 12 readings of the 10 date boxes, because the Production date and the Received date each show in two states.
-- **Stylesheet.** The build's one stylesheet, `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served to every copy as `/before/app-before-aa8ac45e.css`.
+- **Capture.** A scratch config in the gitignored `.context/capture/` folder takes `playwright.config.ts` whole and changes only where tests are found. The run passed 10 of 10 in 28.5 s: the two sign-ins and the eight page states, on a build of `47d4c44`'s `src/` made with the approved spec and plan (`034b747`) in the folder. Date boxes per copy, as expected: `/production` 1, `/production` with a product 2, `/sales` 2, `/trace` 1, `/receiving` 1, `/receiving` with a product 2, `/reports` 2, the draft's review 1 (one line). That is 12 readings of the 10 date boxes, because the Production date and the Received date each show in two states.
+- **Stylesheet.** That build's one stylesheet, `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served to every copy as `/before/app-before-aa8ac45e.css`. It is not the parent's own stylesheet byte for byte. It is the probe's copy of the parent's own build (SHA-256 `ca2ba1fa21ae68a7a1cbdea55df4e70b9c9a09368c7851296dfc77e0df4fc4c1`, 81,092 bytes) plus one 37-byte rule, `.content-center{align-content:center}`, and nothing else. At this build only the spec and plan named `content-center` (`git grep` on `034b747`), and Tailwind's automatic source detection reads class names from files outside `src/` too (`globals.css` names no `@source`). No T1 copy's markup uses that class, so the rule draws nothing and the T1 readings are the parent's.
 - **Faithfulness.** 16 of 16 match: each of the 8 copies in Chromium and in Playwright's WebKit at the "iPhone 16" profile gives the same size for each date box and its column, and the same scroll width (393), as the live page in the same state. Every copy loaded only its run's stylesheet.
 - **Simulator.** Safari 18.6 on the spare iPhone 16 (`98874092-6A7A-46CF-9B85-E727D39E0BE9`) opened each copy, and every result loaded only `/before/app-before-aa8ac45e.css`. Every one of the 12 readings computed `appearance: auto`, `min-width: 102px`, `min-height: 29px`, and `align-content: normal`.
 
@@ -108,7 +108,7 @@ The simulator runs iOS 18.6 and shows a smaller form of the defect than the deve
 The simulator runs iOS 18.6 and shows a smaller form of the defect than the developer's phone. The developer's phone check after the deploy is the proof on the phone's own iOS.
 
 - **Capture.** The same scratch config passed 10 of 10 in 26.1 s on this change's build, with the same box counts per copy as T1: 12 readings of the 10 date boxes. Every copy's markup carries `appearance-none content-center` in each date box's class list.
-- **Stylesheet.** `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served as `/after/app-after-aa8ac45e.css`. It is byte-identical to T1's. At T1's build, only this spec and its plan named `content-center` (`git grep` on `034b747`), and Tailwind's automatic source detection reads class names from files outside `src/` too (`globals.css` names no `@source`), so T1's build already held `.content-center{align-content:center}`. `.appearance-none` comes from `SELECT_BOX`. The fix changes the class list in the markup, not the stylesheet. Against the probe's copy of the parent's own build, T1's stylesheet differs only by that one rule, and no T1 copy uses it, so T1's readings stand.
+- **Stylesheet.** `0my29_zwh3jig.css`, SHA-256 `aa8ac45e3fa75dc76c526119c00339d0ea21cb480cf72329ff5511b2ff15c671`, served as `/after/app-after-aa8ac45e.css`. It is byte-identical to T1's: T1's build already held `.content-center` (T1, Stylesheet), and `.appearance-none` comes from `SELECT_BOX`. The fix changes each date box's class list in the markup, not the stylesheet.
 - **Faithfulness.** 16 of 16 match, as in T1. Every copy loaded only its run's stylesheet.
 - **Simulator.** Safari 18.6 on the spare iPhone 16 opened each copy, and every result loaded only `/after/app-after-aa8ac45e.css`. Every one of the 12 readings computed `appearance: none`, `min-width: 0px`, `min-height: 44px`, and `align-content: center`, and sat exactly at its column's right edge (0 px past) at 44 px tall.
 
@@ -127,6 +127,17 @@ The simulator runs iOS 18.6 and shows a smaller form of the defect than the deve
 - **AC-0004** passes. In the `/sales` screenshot, the Customer dropdown's text and the Sale date's text each start 50 screenshot pixels below their own box's top edge, both boxes 44.0 CSS px: 0 apart, against a bar of 3.
 - **AC-0007** passes: 144 of 144 date-box shots identical. That is the 12 readings in Chromium launched with `--disable-partial-raster` and in Playwright's WebKit, at 320, 390, and 1280 px, as shown and with the browser's own calendar icon made opaque. In every shot pair the boxes computed `none`/`center` as served and `auto`/`normal` once set back, and two shots in a row as served were identical.
 - The spare simulator is shut down (`xcrun simctl shutdown 98874092-6A7A-46CF-9B85-E727D39E0BE9`). The iPhone 16 Pro simulator others booted is still running, untouched.
+
+## T5: the gates pass (2026-12-14)
+
+- **Realtime slot fix, use 1**, under the coordinating session's standing approval for this build, after the folder check listed no stack A folder: `pg_class` dead rows 5,616 to 0, and the Realtime slot 41,553 transactions behind to a new slot at 0.
+- **AC-0008.** `npm test` on `39d9e99` passed: Vitest 1,387 of 1,387 tests in 76 files (103.9 s), then the browser suite 1,492 of 1,492 (23.0 min), 24 min 45 s in all. The run left 238,067 dead `pg_class` rows.
+- **AC-0009.** `npm run typecheck` exits 0.
+
+## Post-build review (2026-12-14)
+
+- Adversarial review, round 1, on `47d4c44..39d9e99`: two nits, both fixed in the ledger and the overview. The T1 entry named its stylesheet as the parent's own; it now says what was built and how it differs. The overview said the new test covers every state with a date box; it now names the eight page states the spec names.
+- Round 2, on the changed lines only: clean.
 
 ## Spec-stage reviews (2026-12-14)
 
